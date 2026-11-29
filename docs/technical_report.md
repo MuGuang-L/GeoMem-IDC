@@ -44,7 +44,7 @@ Implemented in [`patches/stage1_geometric_memory.patch`](../patches/stage1_geome
 | **`SL-OVD`** (`src/train_mg3_ovd.py`) | 100% frozen output gates (`scale/shift/proj_mouse`), 77 pre-gate `cam_injector` layers | `0.5471` | `0.3124` (dense fog, ID 0/3) | **Establishes Law 1**: `3×` norm explosion in deep blocks `15..29` (`||ΔW||₂ = 14.11`) leaks mean scene bias |
 | **`Hindsight-IDC v1`** | Frozen DiT, multiplicative scaling | `0.4415` | `0.6273` (0% fog) | Eliminates OOD fog; exposes yaw drift & pitch flip (`133.8°`) |
 | **`Hindsight-IDC v2`** | Frozen DiT, bounded `tanh(drag)` 2-round multiplicative | `0.4568` | `0.6231` (0% fog) | Eliminates flip; exposes non-zero intercept & BF16/INT8 mismatch |
-| **`Hindsight-IDC v3` (Flagship)** | **Frozen DiT, INT8-native 2-round closed-loop affine + bounded drag** | **`0.3380` (Best)** | **`0.6286` (0% fog)** | **Establishes Law 2**: Pareto-optimal on both control accuracy and OOD visual fidelity |
+| **`Hindsight-IDC v3` (Proposed)** | **Frozen DiT, INT8-native 2-round closed-loop affine + bounded drag** | **`0.3380` (Best)** | **`0.6286` (0% fog)** | **Establishes Law 2**: Pareto-optimal on both control accuracy and OOD visual fidelity |
 
 ### 3.2 `Hindsight-IDC v3` Formulation & Frozen Parameters
 

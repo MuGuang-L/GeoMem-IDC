@@ -72,7 +72,7 @@ Auditing the official \texttt{Matrix-Game 3.0} baseline (\texttt{B0}) on \texttt
   \item \textbf{Control-Execution Bottleneck (Pitch Sign Inversion, Affine Drift \& Memory Drag).} Fixing memory supply alone via Stage 1 saturates all internal memory probes (100.0\% unique slots, 84.03\% union FOV coverage, $\max \Delta t = 18$), yet end-to-end $Q_{30}$-gated memory performance \emph{drops} from $16/27$ to $14/27$ qualified slots (\texttt{Obj.\ App.\ Q30}: $0.4154 \to 0.2300$). Diagnostic trajectory analysis exposes three compounding causes: (a) an inverted pitch mouse-sign convention between \texttt{WorldMemBench} trajectories and \texttt{Matrix-Game 3.0} (correcting it alone reduces \texttt{dev\_04} Rot.\ RPE from $1.004$ to $0.572$); (b) intrinsic affine drift and under-actuation in the INT8 distilled backbone; and (c) \textbf{Memory Drag}---sharper Stage 1 retrieved memory frames exert stronger cross-attention lock-on to the remembered viewpoint, resisting subsequent camera rotation so the camera fails to return within the $30^\circ$ $Q_{30}$ return-gate threshold.
 \end{enumerate}
 
-This creates a striking \emph{dam-burst} dynamic: high-quality geometric memory cannot realize its end-to-end benefit until closed-loop camera control is simultaneously calibrated.
+Consequently, high-quality geometric memory cannot realize its end-to-end benefit until closed-loop camera control is simultaneously calibrated.
 
 \section{Stage 1: Training-Free Geometric Memory Reconstruction}
 
@@ -190,13 +190,13 @@ Max RoPE Temporal $\Delta t$ $\downarrow$ & 123 & 123 & 123 & 18 & 18 & \textbf{
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{../assets/figures/fig1_dev_and_blind_heldout_bars.png}
-  \caption{\textbf{End-to-End Memory and Control Gains Across \texttt{dev}-12 and Single-Shot Blind \texttt{heldout\_LOCKED}-12.} Stage 1 alone (\texttt{Stage 1 + PitchFix}) is bottlenecked by Memory Drag ($Q_{30}$ slots $16/27 \to 14/27$). Adding backbone-frozen \texttt{Hindsight-IDC v3} releases the dam-burst across all 7 official $Q_{30}$ memory metrics with zero overfitting on the blind split.}
+  \caption{\textbf{End-to-End Memory and Control Results Across \texttt{dev}-12 and Single-Shot Blind \texttt{heldout\_LOCKED}-12.} Stage 1 alone (\texttt{Stage 1 + PitchFix}) is bottlenecked by Memory Drag ($Q_{30}$ slots $16/27 \to 14/27$). Adding backbone-frozen \texttt{Hindsight-IDC v3} removes the control bottleneck and improves all 7 official $Q_{30}$ memory metrics with zero overfitting on the blind split.}
   \label{fig:bars}
 \end{figure}
 
 Three findings stand out:
 \begin{enumerate}[leftmargin=16pt,itemsep=2pt]
-  \item \textbf{Memory-Drag Dam-Burst Verified.} Across \texttt{A1}, \texttt{A2}, \texttt{A3}, and \texttt{Stage 1+PitchFix}, internal memory supply is fully repaired, yet total $Q_{30}$ slots stall at $14/27$--$15/27$. Adding 10-parameter \texttt{Hindsight-IDC v3} unlocks the bottleneck immediately: \texttt{dev} jumps to $22/27$ ($81.5\%$) and blind \texttt{heldout} reaches $24/27$ ($88.9\%$, with \texttt{Environment} $7/7 = 100\%$ and \texttt{Human} $12/13 = 92.3\%$).
+  \item \textbf{Memory-Control Coupling Verified.} Across \texttt{A1}, \texttt{A2}, \texttt{A3}, and \texttt{Stage 1+PitchFix}, internal memory supply is fully repaired, yet total $Q_{30}$ slots stall at $14/27$--$15/27$. Adding 10-parameter \texttt{Hindsight-IDC v3} resolves the control bottleneck: \texttt{dev} rises to $22/27$ ($81.5\%$) and blind \texttt{heldout} reaches $24/27$ ($88.9\%$, with \texttt{Environment} $7/7 = 100\%$ and \texttt{Human} $12/13 = 92.3\%$).
   \item \textbf{Zero Overfitting on Blind \texttt{heldout\_LOCKED}.} Every single memory metric improves strongly on unseen scenes, with \texttt{Obj.\ App.} $+197.3\%$ ($3.0\times$), \texttt{Obj.\ Geo.} $+185.7\%$ ($2.9\times$), \texttt{Hum.\ App.} $+263.3\%$ ($3.6\times$), and \texttt{Cam Rot RPE} $-24.3\%$ ($0.5893 \to 0.4461$). Table~\ref{tab:blind_cases} provides the complete per-case breakdown.
   \item \textbf{Scene-Level Paired Statistical Significance ($N=20$).} Treating each independent rotation scene across \texttt{dev} + \texttt{heldout} as one statistical unit ($N=20$), paired Primary Memory $Q_{30}$ delta ($\Delta_i = \text{Ours}_i - \text{B0}_i$) yields mean $\bar{\Delta} = \mathbf{+0.1958}$, median $\mathbf{+0.1092}$, 10,000-resample Bootstrap 95\% CI $\mathbf{[+0.1038, +0.3093]}$, \textbf{16 Wins -- 2 Ties -- 2 Losses}, and one-sided Wilcoxon signed-rank $\mathbf{p = 0.000193}$ ($p < 2\times 10^{-4}$). Paired \texttt{Cam Rot RPE} yields $\bar{\Delta} = -0.1182$, 95\% CI $[-0.2474, -0.0025]$, 12W--8L ($p = 0.0768$, driven by the single \texttt{dev\_08} sky outlier).
 \end{enumerate}
@@ -273,7 +273,7 @@ In the interest of scientific transparency, we explicitly document four boundari
 
 \section{Conclusion}
 
-We demonstrated that unlocking long-horizon geometric memory in distilled interactive video world models requires jointly resolving \emph{memory supply} and \emph{control execution}. By pairing training-free \texttt{Block-NMS + Submodular FOV + Virtual-Anchor RoPE} with a 10-parameter, INT8-native closed-loop affine inverse dynamics controller (\texttt{Hindsight-IDC v3})---grounded in the empirical laws of AdaLN deep-block visual leakage and INT8 affine plant dynamics---\textbf{GeoMem-IDC} raises $Q_{30}$ return-gated slot qualification on strictly blind 497-frame trajectories from $59.3\%$ to $88.9\%$ ($p = 1.93 \times 10^{-4}$) at $+0.00\text{ GB}$ VRAM and $<0.05\text{ ms}$ runtime overhead, with zero OOD visual degradation.
+We demonstrated that improving long-horizon geometric memory in distilled interactive video world models requires jointly resolving \emph{memory supply} and \emph{control execution}. By pairing training-free \texttt{Block-NMS + Submodular FOV + Virtual-Anchor RoPE} with a 10-parameter, INT8-native closed-loop affine inverse dynamics controller (\texttt{Hindsight-IDC v3})---grounded in the empirical laws of AdaLN deep-block visual leakage and INT8 affine plant dynamics---\textbf{GeoMem-IDC} raises $Q_{30}$ return-gated slot qualification on strictly blind 497-frame trajectories from $59.3\%$ to $88.9\%$ ($p = 1.93 \times 10^{-4}$) at $+0.00\text{ GB}$ VRAM and $<0.05\text{ ms}$ runtime overhead, with zero OOD visual degradation.
 
 \begin{thebibliography}{9}\small
 \bibitem{mg3} Skywork / Kunlun Matrix Team, ``Matrix-Game 3.0: Interactive World Generation with Long-Horizon Memory,'' 2026.
