@@ -1,0 +1,1510 @@
+{
+  "phase": "phase4_blind_12case_heldout_LOCKED",
+  "heldout_sha256": "281ecb989b1f5b26d66fc35c2c0e902963e657501eae66f882db5b088187df54",
+  "t_start_utc": "2026-11-28T19:16:33Z",
+  "t_end_utc": "2026-11-28T23:28:40Z",
+  "total_sec": 15127,
+  "idc_controller_json": "<eval_output_dir>",
+  "arms": {
+    "b0": {
+      "arm": "b0",
+      "gen_sec": 3572,
+      "eval_sec": 3741,
+      "showcase_uids": [
+        "hold_02_env_lrlr",
+        "hold_04_env_lrud",
+        "hold_10_hum_lrlrlr_s"
+      ],
+      "aggregates": {
+        "mean_unique_slot_ratio": 0.7712,
+        "mean_union_frustum_coverage_pct": 80.790833,
+        "max_rope_temporal_delta": 123,
+        "env_vis_raw": 0.797738,
+        "env_vis_q30": 0.712761,
+        "env_dep_raw": 0.471537,
+        "env_dep_q30": 0.344118,
+        "env_rec_raw": 0.310634,
+        "env_rec_q30": 0.310634,
+        "env_qualified_slots": 6,
+        "env_total_slots": 7,
+        "obj_app_raw": 0.831993,
+        "obj_app_q30": 0.208018,
+        "obj_geo_raw": 0.673606,
+        "obj_geo_q30": 0.20695,
+        "obj_qualified_slots": 2,
+        "obj_total_slots": 7,
+        "hum_id_raw": 0.538466,
+        "hum_id_q30": 0.511468,
+        "hum_app_raw": 0.497905,
+        "hum_app_q30": 0.209619,
+        "hum_qualified_slots": 8,
+        "hum_total_slots": 13,
+        "cam_rot_rpe_mean": 0.58934,
+        "cam_trans_rpe_mean": 0.512923,
+        "imaging_quality_mean": 0.731709,
+        "aesthetic_quality_mean": 0.547744
+      },
+      "cases": {
+        "hold_01_env_trans": {
+          "category": "environment",
+          "condition_id": "translate_square",
+          "case_elapsed_sec": 281.63,
+          "steady_clip_sec_mean": 22.22,
+          "peak_vram_gb": 22.1718,
+          "mean_unique_slot_ratio": 0.4545,
+          "mean_union_frustum_coverage_pct": 69.89,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.77504,
+          "aesthetic_quality": 0.5537,
+          "cam_trans_rpe": 0.437318
+        },
+        "hold_02_env_lrlr": {
+          "category": "environment",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 278.41,
+          "steady_clip_sec_mean": 22.19,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 85.32,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.762006,
+          "aesthetic_quality": 0.736471,
+          "cam_rot_rpe": 0.32579,
+          "env_vis_raw": 0.780419,
+          "env_vis_q30": 0.780419,
+          "env_dep_raw": -0.017237,
+          "env_dep_q30": -0.017237,
+          "env_rec_raw": 0.299601,
+          "env_rec_q30": 0.299601,
+          "env_qualified_slots": 2,
+          "env_total_slots": 2,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 190,
+              "return_rotation_error_deg": 4.001535585710142,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                176,
+                180,
+                184,
+                188,
+                192,
+                196,
+                200,
+                204
+              ],
+              "departed": true,
+              "departure_peak_index": 124,
+              "departure_rotation_deg": 55.3417280696503,
+              "reconstruction_score": 0.3007356252393578,
+              "common_bins": 328,
+              "union_bins": 691
+            },
+            {
+              "slot_id": 2,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 393,
+              "return_rotation_error_deg": 3.6945797299713545,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                380,
+                384,
+                388,
+                392,
+                396,
+                400,
+                404
+              ],
+              "departed": true,
+              "departure_peak_index": 249,
+              "departure_rotation_deg": 44.882816066893405,
+              "reconstruction_score": 0.29846726659036404,
+              "common_bins": 309,
+              "union_bins": 678
+            }
+          ]
+        },
+        "hold_03_env_lrlrlr": {
+          "category": "environment",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 278.02,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 88.8,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.788212,
+          "aesthetic_quality": 0.646391,
+          "cam_rot_rpe": 0.257442,
+          "env_vis_raw": 0.958063,
+          "env_vis_q30": 0.958063,
+          "env_dep_raw": 0.580894,
+          "env_dep_q30": 0.580894,
+          "env_rec_raw": 0.370876,
+          "env_rec_q30": 0.370876,
+          "env_qualified_slots": 3,
+          "env_total_slots": 3,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 188,
+              "return_rotation_error_deg": 0.9571021423961562,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                176,
+                180,
+                184,
+                188,
+                192,
+                196,
+                200
+              ],
+              "departed": true,
+              "departure_peak_index": 83,
+              "departure_rotation_deg": 65.35845117346152,
+              "reconstruction_score": 0.4732455292585591,
+              "common_bins": 349,
+              "union_bins": 632
+            },
+            {
+              "slot_id": 2,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 296,
+              "return_rotation_error_deg": 1.6300858340252993,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                284,
+                288,
+                292,
+                296,
+                300,
+                304,
+                308
+              ],
+              "departed": true,
+              "departure_peak_index": 248,
+              "departure_rotation_deg": 47.88458877146901,
+              "reconstruction_score": 0.38019715873335636,
+              "common_bins": 279,
+              "union_bins": 621
+            },
+            {
+              "slot_id": 3,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 452,
+              "return_rotation_error_deg": 1.362244559168129,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                440,
+                444,
+                448,
+                452,
+                456,
+                460,
+                464
+              ],
+              "departed": true,
+              "departure_peak_index": 331,
+              "departure_rotation_deg": 41.01631673249285,
+              "reconstruction_score": 0.2591859900612452,
+              "common_bins": 217,
+              "union_bins": 636
+            }
+          ]
+        },
+        "hold_04_env_lrud": {
+          "category": "environment",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 278.89,
+          "steady_clip_sec_mean": 22.21,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.7455,
+          "mean_union_frustum_coverage_pct": 72.85,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.77762,
+          "aesthetic_quality": 0.563761,
+          "cam_rot_rpe": 1.087315,
+          "env_vis_raw": 0.654732,
+          "env_vis_q30": 0.399801,
+          "env_dep_raw": 0.850955,
+          "env_dep_q30": 0.468697,
+          "env_rec_raw": 0.261425,
+          "env_rec_q30": 0.261425,
+          "env_qualified_slots": 1,
+          "env_total_slots": 2,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 179,
+              "return_rotation_error_deg": 6.13865213721678,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                168,
+                172,
+                176,
+                180,
+                184,
+                188,
+                192
+              ],
+              "departed": true,
+              "departure_peak_index": 119,
+              "departure_rotation_deg": 53.12362909087613,
+              "reconstruction_score": 0.5228502785234462,
+              "common_bins": 257,
+              "union_bins": 424
+            },
+            {
+              "slot_id": 2,
+              "axis": "pitch",
+              "status": "not_revisited",
+              "return_status": "not_revisited",
+              "return_index": 409,
+              "return_rotation_error_deg": 47.173981507143154,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                396,
+                400,
+                404,
+                408,
+                412,
+                416,
+                420
+              ],
+              "departed": true,
+              "departure_peak_index": 359,
+              "departure_rotation_deg": 53.78011429620354,
+              "reconstruction_score": 0.0,
+              "common_bins": 263,
+              "union_bins": 501
+            }
+          ]
+        },
+        "hold_05_obj_trans": {
+          "category": "object",
+          "condition_id": "translate_square",
+          "case_elapsed_sec": 276.65,
+          "steady_clip_sec_mean": 22.21,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.4545,
+          "mean_union_frustum_coverage_pct": 69.89,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.717544,
+          "aesthetic_quality": 0.636034,
+          "cam_trans_rpe": 0.588529
+        },
+        "hold_06_obj_lrlr": {
+          "category": "object",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 277.13,
+          "steady_clip_sec_mean": 22.18,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 85.32,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.76459,
+          "aesthetic_quality": 0.512711,
+          "cam_rot_rpe": 0.363003,
+          "obj_app": {
+            "raw": 0.795268,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.82754,
+              0.762995
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.613463,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.664262,
+              0.562664
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "hold_07_obj_lrlrlr": {
+          "category": "object",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 278.67,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 88.8,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.750789,
+          "aesthetic_quality": 0.59854,
+          "cam_rot_rpe": 0.262774,
+          "obj_app": {
+            "raw": 0.920403,
+            "q30": 0.624053,
+            "qualified_slots": 2,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.936408,
+              0.935752,
+              0.88905
+            ],
+            "revisit_q30": [
+              0.936408,
+              0.935752,
+              0.0
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.912884,
+            "q30": 0.620849,
+            "qualified_slots": 2,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.946056,
+              0.916489,
+              0.876107
+            ],
+            "revisit_q30": [
+              0.946056,
+              0.916489,
+              0.0
+            ]
+          }
+        },
+        "hold_08_obj_lrud": {
+          "category": "object",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 277.57,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.7455,
+          "mean_union_frustum_coverage_pct": 72.85,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.74002,
+          "aesthetic_quality": 0.564691,
+          "cam_rot_rpe": 1.102998,
+          "obj_app": {
+            "raw": 0.780309,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.922293,
+              0.638326
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.494472,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.570758,
+              0.418185
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "hold_09_hum_lrlr": {
+          "category": "human",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 277.0,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 85.32,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.653953,
+          "aesthetic_quality": 0.448067,
+          "cam_rot_rpe": 0.472519,
+          "hum_id": {
+            "raw": 0.839244,
+            "q30": 0.839244,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.875216,
+              0.803272
+            ],
+            "revisit_q30": [
+              0.875216,
+              0.803272
+            ]
+          },
+          "hum_app": {
+            "raw": 0.339153,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.678305,
+              0.0
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "hold_10_hum_lrlrlr_s": {
+          "category": "human",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 277.11,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 88.8,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.661589,
+          "aesthetic_quality": 0.366952,
+          "cam_rot_rpe": 0.446482,
+          "hum_id": {
+            "raw": 0.0,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "hum_app": {
+            "raw": 0.380104,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.431372,
+              0.347587,
+              0.361352
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "hold_11_hum_lrlrlr_m": {
+          "category": "human",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 277.31,
+          "steady_clip_sec_mean": 22.21,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.8727,
+          "mean_union_frustum_coverage_pct": 88.8,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.687139,
+          "aesthetic_quality": 0.450522,
+          "cam_rot_rpe": 0.364067,
+          "hum_id": {
+            "raw": 0.558693,
+            "q30": 0.450701,
+            "qualified_slots": 4,
+            "total_slots": 6,
+            "revisit_raw": [
+              0.725284,
+              0.67211,
+              0.278686
+            ],
+            "revisit_q30": [
+              0.401307,
+              0.67211,
+              0.278686
+            ]
+          },
+          "hum_app": {
+            "raw": 0.721929,
+            "q30": 0.576135,
+            "qualified_slots": 4,
+            "total_slots": 6,
+            "revisit_raw": [
+              0.910835,
+              0.864987,
+              0.389966
+            ],
+            "revisit_q30": [
+              0.473453,
+              0.864987,
+              0.389966
+            ]
+          }
+        },
+        "hold_12_hum_lrud": {
+          "category": "human",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 276.91,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 0.7455,
+          "mean_union_frustum_coverage_pct": 72.85,
+          "max_rope_temporal_delta": 123,
+          "imaging_quality": 0.702008,
+          "aesthetic_quality": 0.495084,
+          "cam_rot_rpe": 1.211008,
+          "hum_id": {
+            "raw": 0.755927,
+            "q30": 0.755927,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.82887,
+              0.682983
+            ],
+            "revisit_q30": [
+              0.82887,
+              0.682983
+            ]
+          },
+          "hum_app": {
+            "raw": 0.550434,
+            "q30": 0.262342,
+            "qualified_slots": 1,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.576184,
+              0.524684
+            ],
+            "revisit_q30": [
+              0.0,
+              0.524684
+            ]
+          }
+        }
+      },
+      "da3_summary": {
+        "hold_01_env_trans": {
+          "peak_pitch_deg": -2.3,
+          "peak_pitch_frame": 463,
+          "peak_yaw_deg": 19.8,
+          "peak_yaw_frame": 285,
+          "final_pitch_deg": -2.24,
+          "final_yaw_deg": 17.4
+        },
+        "hold_02_env_lrlr": {
+          "peak_pitch_deg": -3.79,
+          "peak_pitch_frame": 183,
+          "peak_yaw_deg": 77.15,
+          "peak_yaw_frame": 496,
+          "final_pitch_deg": 1.25,
+          "final_yaw_deg": 77.15
+        },
+        "hold_03_env_lrlrlr": {
+          "peak_pitch_deg": 1.57,
+          "peak_pitch_frame": 361,
+          "peak_yaw_deg": -65.36,
+          "peak_yaw_frame": 83,
+          "final_pitch_deg": 0.1,
+          "final_yaw_deg": 46.38
+        },
+        "hold_04_env_lrud": {
+          "peak_pitch_deg": 49.26,
+          "peak_pitch_frame": 496,
+          "peak_yaw_deg": -52.99,
+          "peak_yaw_frame": 119,
+          "final_pitch_deg": 49.26,
+          "final_yaw_deg": 51.36
+        },
+        "hold_05_obj_trans": {
+          "peak_pitch_deg": -9.83,
+          "peak_pitch_frame": 367,
+          "peak_yaw_deg": -4.43,
+          "peak_yaw_frame": 128,
+          "final_pitch_deg": -3.47,
+          "final_yaw_deg": 2.88
+        },
+        "hold_06_obj_lrlr": {
+          "peak_pitch_deg": 6.57,
+          "peak_pitch_frame": 458,
+          "peak_yaw_deg": 64.1,
+          "peak_yaw_frame": 496,
+          "final_pitch_deg": 5.16,
+          "final_yaw_deg": 64.1
+        },
+        "hold_07_obj_lrlrlr": {
+          "peak_pitch_deg": -7.26,
+          "peak_pitch_frame": 467,
+          "peak_yaw_deg": -63.2,
+          "peak_yaw_frame": 83,
+          "final_pitch_deg": -6.07,
+          "final_yaw_deg": 53.58
+        },
+        "hold_08_obj_lrud": {
+          "peak_pitch_deg": 56.4,
+          "peak_pitch_frame": 496,
+          "peak_yaw_deg": -61.42,
+          "peak_yaw_frame": 124,
+          "final_pitch_deg": 56.4,
+          "final_yaw_deg": 29.11
+        },
+        "hold_09_hum_lrlr": {
+          "peak_pitch_deg": 3.78,
+          "peak_pitch_frame": 76,
+          "peak_yaw_deg": -76.63,
+          "peak_yaw_frame": 123,
+          "final_pitch_deg": 0.34,
+          "final_yaw_deg": 27.7
+        },
+        "hold_10_hum_lrlrlr_s": {
+          "peak_pitch_deg": 4.44,
+          "peak_pitch_frame": 64,
+          "peak_yaw_deg": 73.16,
+          "peak_yaw_frame": 496,
+          "final_pitch_deg": -1.47,
+          "final_yaw_deg": 73.16
+        },
+        "hold_11_hum_lrlrlr_m": {
+          "peak_pitch_deg": -3.46,
+          "peak_pitch_frame": 316,
+          "peak_yaw_deg": -63.34,
+          "peak_yaw_frame": 83,
+          "final_pitch_deg": -3.33,
+          "final_yaw_deg": 61.61
+        },
+        "hold_12_hum_lrud": {
+          "peak_pitch_deg": -42.88,
+          "peak_pitch_frame": 373,
+          "peak_yaw_deg": 63.42,
+          "peak_yaw_frame": 358,
+          "final_pitch_deg": 24.22,
+          "final_yaw_deg": 53.11
+        }
+      }
+    },
+    "hindsight_idc_v3": {
+      "arm": "hindsight_idc_v3",
+      "gen_sec": 3648,
+      "eval_sec": 4135,
+      "showcase_uids": [
+        "hold_02_env_lrlr",
+        "hold_04_env_lrud",
+        "hold_10_hum_lrlrlr_s"
+      ],
+      "aggregates": {
+        "mean_unique_slot_ratio": 1.0,
+        "mean_union_frustum_coverage_pct": 84.0325,
+        "max_rope_temporal_delta": 18,
+        "env_vis_raw": 0.819315,
+        "env_vis_q30": 0.819315,
+        "env_dep_raw": 0.599692,
+        "env_dep_q30": 0.599692,
+        "env_rec_raw": 0.431538,
+        "env_rec_q30": 0.431538,
+        "env_qualified_slots": 7,
+        "env_total_slots": 7,
+        "obj_app_raw": 0.743349,
+        "obj_app_q30": 0.618488,
+        "obj_geo_raw": 0.670114,
+        "obj_geo_q30": 0.591357,
+        "obj_qualified_slots": 5,
+        "obj_total_slots": 7,
+        "hum_id_raw": 0.774245,
+        "hum_id_q30": 0.713415,
+        "hum_app_raw": 0.794715,
+        "hum_app_q30": 0.761532,
+        "hum_qualified_slots": 12,
+        "hum_total_slots": 13,
+        "cam_rot_rpe_mean": 0.446068,
+        "cam_trans_rpe_mean": 0.560965,
+        "imaging_quality_mean": 0.718729,
+        "aesthetic_quality_mean": 0.538455
+      },
+      "cases": {
+        "hold_01_env_trans": {
+          "category": "environment",
+          "condition_id": "translate_square",
+          "case_elapsed_sec": 286.94,
+          "steady_clip_sec_mean": 22.4,
+          "peak_vram_gb": 22.1718,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 79.05,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.766193,
+          "aesthetic_quality": 0.565925,
+          "cam_trans_rpe": 0.569691
+        },
+        "hold_02_env_lrlr": {
+          "category": "environment",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 282.74,
+          "steady_clip_sec_mean": 22.57,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 87.49,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.751572,
+          "aesthetic_quality": 0.724447,
+          "cam_rot_rpe": 0.217541,
+          "env_vis_raw": 0.779439,
+          "env_vis_q30": 0.779439,
+          "env_dep_raw": 0.109347,
+          "env_dep_q30": 0.109347,
+          "env_rec_raw": 0.399664,
+          "env_rec_q30": 0.399664,
+          "env_qualified_slots": 2,
+          "env_total_slots": 2,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 229,
+              "return_rotation_error_deg": 3.175973709678299,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                216,
+                220,
+                224,
+                228,
+                232,
+                236,
+                240
+              ],
+              "departed": true,
+              "departure_peak_index": 124,
+              "departure_rotation_deg": 89.44876164350259,
+              "reconstruction_score": 0.41222713030407787,
+              "common_bins": 477,
+              "union_bins": 697
+            },
+            {
+              "slot_id": 2,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 468,
+              "return_rotation_error_deg": 3.4524599374910405,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                456,
+                460,
+                464,
+                468,
+                472,
+                476,
+                480
+              ],
+              "departed": true,
+              "departure_peak_index": 372,
+              "departure_rotation_deg": 77.10353639118628,
+              "reconstruction_score": 0.38710030569223774,
+              "common_bins": 450,
+              "union_bins": 699
+            }
+          ]
+        },
+        "hold_03_env_lrlrlr": {
+          "category": "environment",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 277.94,
+          "steady_clip_sec_mean": 22.22,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 90.27,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.782206,
+          "aesthetic_quality": 0.638377,
+          "cam_rot_rpe": 0.251434,
+          "env_vis_raw": 0.960114,
+          "env_vis_q30": 0.960114,
+          "env_dep_raw": 0.74883,
+          "env_dep_q30": 0.74883,
+          "env_rec_raw": 0.515229,
+          "env_rec_q30": 0.515229,
+          "env_qualified_slots": 3,
+          "env_total_slots": 3,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 183,
+              "return_rotation_error_deg": 0.7218105986378764,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                172,
+                176,
+                180,
+                184,
+                188,
+                192,
+                196
+              ],
+              "departed": true,
+              "departure_peak_index": 83,
+              "departure_rotation_deg": 81.06702053718868,
+              "reconstruction_score": 0.6352666989495954,
+              "common_bins": 473,
+              "union_bins": 691
+            },
+            {
+              "slot_id": 2,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 308,
+              "return_rotation_error_deg": 1.8396611297623797,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                296,
+                300,
+                304,
+                308,
+                312,
+                316,
+                320
+              ],
+              "departed": true,
+              "departure_peak_index": 248,
+              "departure_rotation_deg": 72.44963346602191,
+              "reconstruction_score": 0.5432113988619611,
+              "common_bins": 432,
+              "union_bins": 727
+            },
+            {
+              "slot_id": 3,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 461,
+              "return_rotation_error_deg": 1.7465698059545036,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ],
+              "revisit_indices": [
+                448,
+                452,
+                456,
+                460,
+                464,
+                468,
+                472
+              ],
+              "departed": true,
+              "departure_peak_index": 413,
+              "departure_rotation_deg": 60.13632266563366,
+              "reconstruction_score": 0.3672089072588457,
+              "common_bins": 310,
+              "union_bins": 731
+            }
+          ]
+        },
+        "hold_04_env_lrud": {
+          "category": "environment",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 286.69,
+          "steady_clip_sec_mean": 22.18,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 75.58,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.772361,
+          "aesthetic_quality": 0.50226,
+          "cam_rot_rpe": 0.423195,
+          "env_vis_raw": 0.718391,
+          "env_vis_q30": 0.718391,
+          "env_dep_raw": 0.940898,
+          "env_dep_q30": 0.940898,
+          "env_rec_raw": 0.379722,
+          "env_rec_q30": 0.379722,
+          "env_qualified_slots": 2,
+          "env_total_slots": 2,
+          "env_rec_slots": [
+            {
+              "slot_id": 1,
+              "axis": "yaw",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 220,
+              "return_rotation_error_deg": 7.067901772299212,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                208,
+                212,
+                216,
+                220,
+                224,
+                228,
+                232
+              ],
+              "departed": true,
+              "departure_peak_index": 124,
+              "departure_rotation_deg": 77.25175403054094,
+              "reconstruction_score": 0.4027985064998527,
+              "common_bins": 268,
+              "union_bins": 531
+            },
+            {
+              "slot_id": 2,
+              "axis": "pitch",
+              "status": "ok",
+              "return_status": "returned",
+              "return_index": 496,
+              "return_rotation_error_deg": 20.917287535144222,
+              "reference_indices": [
+                0,
+                4,
+                8,
+                12,
+                16,
+                20,
+                24
+              ],
+              "revisit_indices": [
+                484,
+                488,
+                492,
+                496
+              ],
+              "departed": true,
+              "departure_peak_index": 372,
+              "departure_rotation_deg": 73.56394757604272,
+              "reconstruction_score": 0.356645147988111,
+              "common_bins": 237,
+              "union_bins": 533
+            }
+          ]
+        },
+        "hold_05_obj_trans": {
+          "category": "object",
+          "condition_id": "translate_square",
+          "case_elapsed_sec": 283.66,
+          "steady_clip_sec_mean": 22.18,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 79.05,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.714056,
+          "aesthetic_quality": 0.630227,
+          "cam_trans_rpe": 0.552239
+        },
+        "hold_06_obj_lrlr": {
+          "category": "object",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 277.4,
+          "steady_clip_sec_mean": 22.2,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 87.49,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.765931,
+          "aesthetic_quality": 0.571899,
+          "cam_rot_rpe": 0.248957,
+          "obj_app": {
+            "raw": 0.946386,
+            "q30": 0.946386,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.950229,
+              0.942543
+            ],
+            "revisit_q30": [
+              0.950229,
+              0.942543
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.871311,
+            "q30": 0.871311,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.879448,
+              0.863174
+            ],
+            "revisit_q30": [
+              0.879448,
+              0.863174
+            ]
+          }
+        },
+        "hold_07_obj_lrlrlr": {
+          "category": "object",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 286.98,
+          "steady_clip_sec_mean": 22.21,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 90.27,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.752532,
+          "aesthetic_quality": 0.574943,
+          "cam_rot_rpe": 0.277447,
+          "obj_app": {
+            "raw": 0.909078,
+            "q30": 0.909078,
+            "qualified_slots": 3,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.912097,
+              0.893419,
+              0.921718
+            ],
+            "revisit_q30": [
+              0.912097,
+              0.893419,
+              0.921718
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.90276,
+            "q30": 0.90276,
+            "qualified_slots": 3,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.923871,
+              0.89015,
+              0.89426
+            ],
+            "revisit_q30": [
+              0.923871,
+              0.89015,
+              0.89426
+            ]
+          }
+        },
+        "hold_08_obj_lrud": {
+          "category": "object",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 285.34,
+          "steady_clip_sec_mean": 22.18,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 75.58,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.672441,
+          "aesthetic_quality": 0.472446,
+          "cam_rot_rpe": 0.705344,
+          "obj_app": {
+            "raw": 0.374583,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.749165,
+              0.0
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          },
+          "obj_geo": {
+            "raw": 0.236272,
+            "q30": 0.0,
+            "qualified_slots": 0,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.472545,
+              0.0
+            ],
+            "revisit_q30": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "hold_09_hum_lrlr": {
+          "category": "human",
+          "condition_id": "lrlr_sym_0p75dpf",
+          "case_elapsed_sec": 285.79,
+          "steady_clip_sec_mean": 22.26,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 87.49,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.655385,
+          "aesthetic_quality": 0.453453,
+          "cam_rot_rpe": 0.537452,
+          "hum_id": {
+            "raw": 0.811507,
+            "q30": 0.811507,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.883627,
+              0.739387
+            ],
+            "revisit_q30": [
+              0.883627,
+              0.739387
+            ]
+          },
+          "hum_app": {
+            "raw": 0.872693,
+            "q30": 0.872693,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.94272,
+              0.802666
+            ],
+            "revisit_q30": [
+              0.94272,
+              0.802666
+            ]
+          }
+        },
+        "hold_10_hum_lrlrlr_s": {
+          "category": "human",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 285.31,
+          "steady_clip_sec_mean": 22.25,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 90.27,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.655845,
+          "aesthetic_quality": 0.389139,
+          "cam_rot_rpe": 0.397293,
+          "hum_id": {
+            "raw": 0.780895,
+            "q30": 0.537577,
+            "qualified_slots": 2,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.849196,
+              0.763536,
+              0.729953
+            ],
+            "revisit_q30": [
+              0.849196,
+              0.763536,
+              0.0
+            ]
+          },
+          "hum_app": {
+            "raw": 0.848954,
+            "q30": 0.848954,
+            "qualified_slots": 3,
+            "total_slots": 3,
+            "revisit_raw": [
+              0.884705,
+              0.840385,
+              0.821772
+            ],
+            "revisit_q30": [
+              0.884705,
+              0.840385,
+              0.821772
+            ]
+          }
+        },
+        "hold_11_hum_lrlrlr_m": {
+          "category": "human",
+          "condition_id": "lrlrlr_sym_1dpf",
+          "case_elapsed_sec": 284.47,
+          "steady_clip_sec_mean": 22.24,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 90.27,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.728728,
+          "aesthetic_quality": 0.455984,
+          "cam_rot_rpe": 0.419132,
+          "hum_id": {
+            "raw": 0.667016,
+            "q30": 0.667016,
+            "qualified_slots": 6,
+            "total_slots": 6,
+            "revisit_raw": [
+              0.709326,
+              0.709623,
+              0.582099
+            ],
+            "revisit_q30": [
+              0.709326,
+              0.709623,
+              0.582099
+            ]
+          },
+          "hum_app": {
+            "raw": 0.657461,
+            "q30": 0.524731,
+            "qualified_slots": 4,
+            "total_slots": 6,
+            "revisit_raw": [
+              0.864529,
+              0.814559,
+              0.293295
+            ],
+            "revisit_q30": [
+              0.466338,
+              0.814559,
+              0.293295
+            ]
+          }
+        },
+        "hold_12_hum_lrud": {
+          "category": "human",
+          "condition_id": "lrud_sym_0p75dpf",
+          "case_elapsed_sec": 282.44,
+          "steady_clip_sec_mean": 22.22,
+          "peak_vram_gb": 22.2187,
+          "mean_unique_slot_ratio": 1.0,
+          "mean_union_frustum_coverage_pct": 75.58,
+          "max_rope_temporal_delta": 18,
+          "imaging_quality": 0.607503,
+          "aesthetic_quality": 0.482362,
+          "cam_rot_rpe": 0.982884,
+          "hum_id": {
+            "raw": 0.837562,
+            "q30": 0.837562,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.871702,
+              0.803421
+            ],
+            "revisit_q30": [
+              0.871702,
+              0.803421
+            ]
+          },
+          "hum_app": {
+            "raw": 0.799752,
+            "q30": 0.799752,
+            "qualified_slots": 2,
+            "total_slots": 2,
+            "revisit_raw": [
+              0.820105,
+              0.7794
+            ],
+            "revisit_q30": [
+              0.820105,
+              0.7794
+            ]
+          }
+        }
+      },
+      "da3_summary": {
+        "hold_01_env_trans": {
+          "peak_pitch_deg": -5.36,
+          "peak_pitch_frame": 445,
+          "peak_yaw_deg": -25.4,
+          "peak_yaw_frame": 226,
+          "final_pitch_deg": -5.33,
+          "final_yaw_deg": -23.06
+        },
+        "hold_02_env_lrlr": {
+          "peak_pitch_deg": -3.42,
+          "peak_pitch_frame": 167,
+          "peak_yaw_deg": -89.45,
+          "peak_yaw_frame": 124,
+          "final_pitch_deg": -0.45,
+          "final_yaw_deg": 24.15
+        },
+        "hold_03_env_lrlrlr": {
+          "peak_pitch_deg": -1.99,
+          "peak_pitch_frame": 332,
+          "peak_yaw_deg": -81.07,
+          "peak_yaw_frame": 83,
+          "final_pitch_deg": -1.85,
+          "final_yaw_deg": 41.67
+        },
+        "hold_04_env_lrud": {
+          "peak_pitch_deg": 70.53,
+          "peak_pitch_frame": 374,
+          "peak_yaw_deg": -77.05,
+          "peak_yaw_frame": 124,
+          "final_pitch_deg": 7.01,
+          "final_yaw_deg": 18.34
+        },
+        "hold_05_obj_trans": {
+          "peak_pitch_deg": -13.04,
+          "peak_pitch_frame": 310,
+          "peak_yaw_deg": 7.25,
+          "peak_yaw_frame": 374,
+          "final_pitch_deg": -7.49,
+          "final_yaw_deg": 6.11
+        },
+        "hold_06_obj_lrlr": {
+          "peak_pitch_deg": -3.98,
+          "peak_pitch_frame": 454,
+          "peak_yaw_deg": -88.13,
+          "peak_yaw_frame": 124,
+          "final_pitch_deg": -3.04,
+          "final_yaw_deg": 9.46
+        },
+        "hold_07_obj_lrlrlr": {
+          "peak_pitch_deg": -4.51,
+          "peak_pitch_frame": 301,
+          "peak_yaw_deg": -82.34,
+          "peak_yaw_frame": 83,
+          "final_pitch_deg": -2.82,
+          "final_yaw_deg": 26.36
+        },
+        "hold_08_obj_lrud": {
+          "peak_pitch_deg": 66.56,
+          "peak_pitch_frame": 372,
+          "peak_yaw_deg": -131.54,
+          "peak_yaw_frame": 359,
+          "final_pitch_deg": 39.86,
+          "final_yaw_deg": -56.87
+        },
+        "hold_09_hum_lrlr": {
+          "peak_pitch_deg": 4.61,
+          "peak_pitch_frame": 63,
+          "peak_yaw_deg": -103.12,
+          "peak_yaw_frame": 119,
+          "final_pitch_deg": -2.7,
+          "final_yaw_deg": 34.87
+        },
+        "hold_10_hum_lrlrlr_s": {
+          "peak_pitch_deg": -4.95,
+          "peak_pitch_frame": 248,
+          "peak_yaw_deg": -66.53,
+          "peak_yaw_frame": 248,
+          "final_pitch_deg": 2.26,
+          "final_yaw_deg": 44.54
+        },
+        "hold_11_hum_lrlrlr_m": {
+          "peak_pitch_deg": 3.92,
+          "peak_pitch_frame": 434,
+          "peak_yaw_deg": -54.48,
+          "peak_yaw_frame": 82,
+          "final_pitch_deg": 0.45,
+          "final_yaw_deg": 54.44
+        },
+        "hold_12_hum_lrud": {
+          "peak_pitch_deg": 79.46,
+          "peak_pitch_frame": 354,
+          "peak_yaw_deg": 134.04,
+          "peak_yaw_frame": 359,
+          "final_pitch_deg": -46.7,
+          "final_yaw_deg": -45.93
+        }
+      }
+    }
+  }
+}

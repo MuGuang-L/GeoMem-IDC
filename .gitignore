@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Large model checkpoints, raw rollouts & third-party clones
+checkpoints/
+third_party/
+outputs/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.npz
+*.mp4
+*.tar.gz
+data/inputs/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

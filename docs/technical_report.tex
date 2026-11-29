@@ -1,0 +1,286 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2.1cm,top=2.2cm,bottom=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{placeins}
+
+\definecolor{navy}{RGB}{20,54,104}
+\definecolor{slate}{RGB}{65,80,95}
+\definecolor{accentbg}{RGB}{244,247,252}
+\definecolor{accentbar}{RGB}{30,90,168}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=navy,
+  urlcolor=accentbar,
+  pdftitle={GeoMem-IDC: Geometry-Aware Memory and Closed-Loop Inverse Dynamics Control for Frozen World Models},
+  pdfauthor={GeoMem-IDC Technical Report}
+}
+
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{slate}\textsc{GeoMem-IDC}: Geometry-Aware Memory \& Closed-Loop IDC for Frozen World Models}
+\fancyhead[R]{\footnotesize\color{slate}Technical Report}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\lawbox}[2]{%
+  \vspace{4pt}
+  \noindent\fcolorbox{accentbar}{accentbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \textbf{\color{navy}#1}\\[2pt]
+      #2
+    \end{minipage}%
+  }
+  \vspace{4pt}
+}
+
+\title{\vspace{-1.0cm}\textbf{\Large GeoMem-IDC: Geometry-Aware Memory and Closed-Loop Inverse Dynamics Control for Frozen Long-Horizon World Models}}
+\author{\normalsize Technical Report \\ \small Evaluated on \texttt{Matrix-Game 3.0} $\times$ \texttt{WorldMemBench} (497-Frame Horizon)}
+\date{\small November 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent Interactive video world models frequently suffer from severe long-horizon spatial forgetting and cumulative camera-control drift when revisiting previously explored viewpoints over hundreds of frames. Through source-level instrumentation and 3D camera trajectory diagnostics on \texttt{Matrix-Game 3.0} (INT8 3-step DMD + \texttt{MG-LightVAE\_v2}) evaluated under the full 497-frame \texttt{WorldMemBench} suite, we uncover a tightly coupled \emph{memory-supply $\times$ control-execution} dual bottleneck. First, the baseline FOV memory retriever suffers from 56.1\% latent-block slot collisions (77.1\% unique slot utilization) and unbounded temporal RoPE extrapolation ($\max \Delta t = 123$). Second, fixing memory supply alone (\textbf{Stage 1}: training-free \texttt{Block-NMS} + \texttt{Submodular FOV} + \texttt{Virtual-Anchor RoPE}, $+0.00\text{ GB}$ VRAM) unexpectedly \emph{degrades} end-to-end $Q_{30}$-gated memory recall ($16/27 \to 14/27$ qualified slots) because sharper retrieved memory frames exert stronger cross-attention visual lock-on (\emph{Memory Drag}) against an under-actuated, biased INT8 camera plant.
+
+To resolve control execution without sacrificing open-domain visual fidelity, we implement and systematically falsify four mainstream diffusion post-training paradigms (\texttt{EAM}, \texttt{Hindsight-DiffusionNFT}, \texttt{Hindsight-OVD v1}, and output-gate-frozen \texttt{SL-OVD}), establishing two empirical laws: (1) \textbf{AdaLN Deep-Block Visual Leakage}---adapting \emph{any} content-blind camera AdaLN parameter on small scene sets concentrates $3\times$ weight drift in deep DiT blocks 15--29, dissolving out-of-distribution (OOD) portraits into gray-green fog; and (2) \textbf{INT8 Affine Camera-Dynamics}---the frozen INT8 distilled backbone obeys an affine velocity plant with non-zero intrinsic drift intercepts and BF16-vs-INT8 gain mismatch. Grounded in these laws, we introduce \textbf{Hindsight-IDC v3}, a backbone-frozen 2-round closed-loop affine inverse dynamics controller (10 parameters, calibrated in 22 minutes on 10 clean demo images using \texttt{Depth-Anything-3} hindsight pose measurements, $<0.05\text{ ms}$ runtime overhead, exact $0.0$ zero-action identity). Combined with Stage 1, \textbf{GeoMem-IDC} delivers large, simultaneous gains across all 7 official $Q_{30}$ memory metrics on both \texttt{dev} ($Q_{30}$ slots $16/27 \to 22/27$) and a strictly zero-peek single-shot blind \texttt{heldout\_LOCKED} split ($Q_{30}$ slots $16/27 \to 24/27$ [88.9\%], Env.\ Recon $+38.9\%$, Obj.\ App.\ $+197.3\%$, Hum.\ ID $+39.5\%$, Hum.\ App.\ $+263.3\%$, Cam.\ Rot.\ RPE $-24.3\%$, 0/60 frames OOD fog; $N=20$ paired independent scenes Wilcoxon $p = 1.93 \times 10^{-4}$).
+\end{abstract}
+
+\section{Introduction and Dual-Bottleneck Diagnosis}
+
+Long-horizon interactive video world models aim to maintain consistent 3D geometry, persistent objects, and coherent human identities across multi-hundred-frame camera trajectories driven by user actions. While recent streaming architectures such as \texttt{Matrix-Game 3.0} combine 3-step Distribution Matching Distillation (DMD), INT8 quantization, and FOV-based memory retrieval to achieve real-time rollouts on a single 48\,GB GPU, their long-horizon consistency over 497-frame revisit loops remains fragile.
+
+Auditing the official \texttt{Matrix-Game 3.0} baseline (\texttt{B0}) on \texttt{WorldMemBench} with all seven heavy geometric and perceptual evaluators (\texttt{DA3-Giant}, \texttt{ViPE}, \texttt{SAM2}, \texttt{Grounding-DINO}, \texttt{DINOv2}, \texttt{ArcFace}, and \texttt{MUSIQ/CLIP}) reveals that spatial forgetting is governed by two coupled failure modes rather than a single architectural flaw:
+
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Memory-Supply Bottleneck (Slot Collapse \& Temporal RoPE Drift).} Across 132 retrieval calls on the 12-case \texttt{dev} split, the native greedy retriever \texttt{select\_memory\_idx\_fov} exhibits \textbf{56.06\% (74/132)} latent-block collisions, selecting multiple frames from identical temporal blocks. Effective 5-slot utilization drops to \textbf{77.12\%} overall and collapses to \textbf{45.45\%} on closed-loop \texttt{translate\_square} paths (8/22 steps collapse to 1/5 unique slots). Simultaneously, absolute temporal RoPE spans expand to $\max \Delta t = 123$, far outside the short-window distribution seen during distillation.
+  \item \textbf{Control-Execution Bottleneck (Pitch Sign Inversion, Affine Drift \& Memory Drag).} Fixing memory supply alone via Stage 1 saturates all internal memory probes (100.0\% unique slots, 84.03\% union FOV coverage, $\max \Delta t = 18$), yet end-to-end $Q_{30}$-gated memory performance \emph{drops} from $16/27$ to $14/27$ qualified slots (\texttt{Obj.\ App.\ Q30}: $0.4154 \to 0.2300$). Diagnostic trajectory analysis exposes three compounding causes: (a) an inverted pitch mouse-sign convention between \texttt{WorldMemBench} trajectories and \texttt{Matrix-Game 3.0} (correcting it alone reduces \texttt{dev\_04} Rot.\ RPE from $1.004$ to $0.572$); (b) intrinsic affine drift and under-actuation in the INT8 distilled backbone; and (c) \textbf{Memory Drag}---sharper Stage 1 retrieved memory frames exert stronger cross-attention lock-on to the remembered viewpoint, resisting subsequent camera rotation so the camera fails to return within the $30^\circ$ $Q_{30}$ return-gate threshold.
+\end{enumerate}
+
+This creates a striking \emph{dam-burst} dynamic: high-quality geometric memory cannot realize its end-to-end benefit until closed-loop camera control is simultaneously calibrated.
+
+\section{Stage 1: Training-Free Geometric Memory Reconstruction}
+
+Stage 1 modifies only the inference-time memory selection and temporal indexing logic inside \texttt{Matrix-Game 3.0} (\texttt{patches/stage1\_geometric\_memory.patch}, $+0.00\text{ GB}$ peak VRAM at $22.22\text{ GB}$, zero retraining):
+
+\begin{itemize}[leftmargin=14pt,itemsep=3pt]
+  \item \textbf{Block-NMS Deduplication (\texttt{A1}).} Candidate historical frames are grouped by their compressed VAE latent block index $b(t)$. At most one representative frame per latent block is eligible for selection, deterministically eliminating slot collisions and lifting 5-slot unique utilization from $77.12\%$ to $\mathbf{100.0\%}$ across every trajectory type.
+  \item \textbf{Submodular FOV Union-Coverage Maximization (\texttt{A2}).} Rather than scoring candidate frames independently by pairwise frustum overlap with the current camera frustum $V_{\text{cur}}$, we select the memory subset $S$ ($|S| \le K=5$) via greedy submodular maximization of marginal newly covered 3D voxels:
+  \begin{equation}
+    t^* = \arg\max_{t \in \mathcal{C} \setminus \mathcal{B}(S)} \Big| \big(V(t) \cap V_{\text{cur}}\big) \setminus \bigcup_{s \in S} V(s) \Big|,
+  \end{equation}
+  where $\mathcal{B}(S)$ enforces Block-NMS exclusion. This eliminates redundant near-duplicate memory views, lifting mean union FOV coverage from $80.79\%$ to $\mathbf{84.03\%}$ (and from $69.89\%$ to $\mathbf{79.12\%}$ on \texttt{translate\_square}).
+  \item \textbf{Virtual-Anchor RoPE Remapping (\texttt{A3}).} Retrieved long-range memory latent frames at arbitrary historical timestamps $t_1 < \dots < t_K$ are remapped onto fixed virtual temporal anchors immediately preceding the active autoregressive window while preserving chronological order. This bounds the maximum attention temporal distance from $\max \Delta t = 123$ down to $\mathbf{18}$ permanently across arbitrarily long horizons.
+\end{itemize}
+
+\section{Stage 2: Post-Training Falsification, Two Empirical Laws, and Hindsight-IDC v3}
+
+\subsection{Systematic Falsification of Weight-Adaptation Paradigms}
+
+Before arriving at a backbone-frozen controller, we implemented and evaluated four distinct weight-adaptation post-training pipelines directly on \texttt{Matrix-Game 3.0} (all trained strictly on the 10 clean official \texttt{demo\_images}, never touching \texttt{dev} or \texttt{heldout}), probing three canonical diagnostic trajectories (\texttt{dev\_02\_env\_lrlr}, \texttt{dev\_04\_env\_lrud}, and OOD human portrait \texttt{dev\_10\_hum\_lrlrlr\_s}):
+
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{First-Order End-to-End Adjoint (\texttt{EAM}, \texttt{train\_mg3\_eam.py}).} Backpropagating differentiable \texttt{DA3} pose error through the 3-step FlowUniPC sampler suffers \textbf{99.8\% gradient contraction}, leaving camera modulation weights nearly stationary.
+  \item \textbf{Hindsight-DiffusionNFT (\texttt{train\_mg3\_nft.py}).} Relabeling self-generated rollouts with hindsight \texttt{DA3} poses and applying straight-line Rectified Flow matching restores angular responsiveness, but linear velocity supervision conflicts with the highly curved 3-step DMD distilled trajectory, introducing severe visual blur.
+  \item \textbf{Hindsight-OVD v1 (\texttt{train\_mg3\_ovd.py}).} On-manifold 3-step velocity distillation on camera AdaLN LoRA layers aligns with the curved DMD trajectory and cuts outdoor pitch error on \texttt{dev\_04} to \texttt{Rot RPE = 0.3871}. However, on OOD human portraits (\texttt{dev\_10}), visual quality collapses (\texttt{ImgQ = 0.3978}) under pervasive gray-green fog.
+  \item \textbf{Subspace-Locked OVD (\texttt{SL-OVD}).} To test whether output gates caused the visual leakage, we 100\% froze all three camera output projection layers (\texttt{cam\_scale\_layer}, \texttt{cam\_shift\_layer}, \texttt{proj\_mouse}) and trained only the 77 content-blind pre-gate \texttt{cam\_injector} layers. Surprisingly, OOD degradation worsened (\texttt{dev\_10 ImgQ = 0.3124}, \texttt{Hum ID = 0/3}, dense gray-green fog).
+\end{enumerate}
+
+Layer-wise parameter-norm forensics on \texttt{SL-OVD} and \texttt{OVD v1} establish our first empirical law (visualized in Figure~\ref{fig:laws}, left):
+
+\lawbox{Empirical Law 1 — AdaLN Deep-Block Visual Leakage}{%
+Because \texttt{cam\_injector} is content-blind (dependent only on camera pose embeddings, not visual tokens $x$), fine-tuning \emph{any} camera AdaLN parameter via video denoising loss on a small outdoor scene set ($N=10$) concentrates $\sim 3\times$ update norm in deep DiT blocks 15--29 ($\|\Delta W\|_2 = 14.11$ vs.\ shallow blocks). Even with all output gates frozen, these drifted embeddings inject the training set's mean scene color/texture bias directly into $x \leftarrow (1+\text{scale})\odot x + \text{shift}$, dissolving OOD portraits and high-pitch canopies into gray-green fog.}
+
+\subsection{INT8 Affine Plant Identification and Hindsight-IDC v3}
+
+To guarantee \textbf{zero visual leakage}, we freeze 100\% of DiT weights and treat the INT8 quantized \texttt{Matrix-Game 3.0} model (with Stage 1 active) as a physical plant $P_{\text{INT8}}$. Open-loop and closed-loop \texttt{DA3} hindsight measurements across pitch and yaw excitations reveal our second empirical law (Figure~\ref{fig:laws}, right):
+
+\lawbox{Empirical Law 2 — INT8 Affine Camera-Dynamics \& Quantization Mismatch}{%
+The frozen INT8 distilled backbone obeys a context-dependent affine angular velocity law,
+$\dot{\omega}_{\text{real},a} = 15\big(\alpha_{\text{ctx},a}\, m_a + \beta_{\text{ctx},a}\big)$ (deg/s at 15\,Hz control),
+with non-zero intrinsic drift intercepts (rightward yaw drift $\beta_y \approx +0.015$, upward pitch drift $\beta_p \approx +0.008$) and a systematic gain shift relative to BF16 calibration. Purely multiplicative controllers (\texttt{IDC v1/v2}) cannot simultaneously cancel asymmetric drift across different target angular speeds ($0.05$ vs.\ $0.07$ mouse units).}
+
+Grounded in Laws 1 and 2, \textbf{Hindsight-IDC v3} (\texttt{src/train\_mg3\_idc.py}) calibrates a compact 10-parameter inverse dynamics controller directly in \texttt{--use\_int8} inference mode over 2 closed-loop rounds (24 Round-1 open-loop + 16 Round-2 closed-loop short rollouts on the 10 clean \texttt{demo\_images}, $\sim 22$ minutes total on a single RTX 4090). At inference time, for each axis $a \in \{\text{pitch}, \text{yaw}\}$, the commanded mouse input $m_{\text{cmd},a}$ is mapped to an effective input $m_{\text{eff},a}$:
+\begin{align}
+  \hat{m}_a &= \gamma_{\text{ctx},a}\, m_{\text{cmd},a} + \delta_{\text{ctx},a} + \kappa_a\, |m_{\text{cmd},a}| \tanh(\text{drag}_a), \nonumber \\
+  m_{\text{eff},a} &=
+  \begin{cases}
+    0.0, & m_{\text{cmd},a} = 0, \\[2pt]
+    \operatorname{clip}\!\big(\hat{m}_a,\; g_{\min} m_{\text{cmd},a},\; g_{\max} m_{\text{cmd},a}\big), & m_{\text{cmd},a} \neq 0,
+  \end{cases}
+\end{align}
+where the $m_{\text{cmd},a} = 0$ branch enforces exact $0.0$ zero-action identity, $\text{ctx} \in \{\text{c0}, \text{mem}\}$ distinguishes initial-chunk vs.\ memory-active chunks, $\text{drag}_a$ measures the angular discrepancy between the retrieved memory frame poses and the current heading, bounded smoothly by $\tanh(\cdot)$ to prevent overshoot flips, and $[g_{\min}, g_{\max}] = [0.65, 2.15]$ provides a safety gain clamp. Table~\ref{tab:idc_weights} lists the frozen calibrated weights stored in \path{weights/hindsight_idc_v3_controller.json} (2\,KB, $<0.05\text{ ms}$ runtime overhead).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Frozen Hindsight-IDC v3 Controller Parameters} calibrated natively under \texttt{--use\_int8} via 2-round closed-loop DA3 hindsight identification on 10 clean \texttt{demo\_images} (Round-2 residual MAE: pitch $0.00844$, yaw $0.00498$).}
+\label{tab:idc_weights}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Axis} & $\gamma_{\text{c0}}$ (Init Slope) & $\delta_{\text{c0}}$ (Init Intercept) & $\gamma_{\text{mem}}$ (Mem Slope) & $\delta_{\text{mem}}$ (Mem Intercept) & $\kappa$ (Bounded Drag) \\
+\midrule
+\textbf{Pitch} & $1.622973$ & $-0.010454$ & $1.251450$ & $-0.002055$ & $-0.013814$ \\
+\textbf{Yaw}   & $1.128878$ & $-0.006303$ & $1.174264$ & $-0.005359$ & $+0.002796$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental Protocol and Benchmark Integrity}
+
+All evaluations are executed via a single unified runner (\texttt{src/eval\_worldmem\_runner.py}) on 497-frame rollouts ($704\times 1280$, 17\,fps, \texttt{seed=42}, Clean-RGB without HUD overlays, verified pixel-identical GPU determinism with \texttt{drift\_count = 0}).
+
+\begin{itemize}[leftmargin=14pt,itemsep=2pt]
+  \item \textbf{Zero-Peek Blind Split Discipline.} We partition 24 \texttt{WorldMemBench} cases into balanced 12-case \texttt{dev} and 12-case \texttt{heldout\_LOCKED} splits (4 Environment, 4 Object, 4 Human per split; identical trajectory distribution across \texttt{translate\_square}, \texttt{lrlr}, \texttt{lrlrlr}, \texttt{lrud}; zero image/prompt overlap, min dHash Hamming distance 19, max cross-split prompt Jaccard 0.174). The \texttt{heldout\_LOCKED} split was cryptographically sealed via SHA-256 prior to all Stage 1/2 development and unlocked exactly once (\texttt{--unlock\_blind\_heldout}) after freezing \texttt{Hindsight-IDC v3}.
+  \item \textbf{Anti-Reward-Hacking $Q_{30}$ Return Gate.} Stress testing with stationary negative videos verified that ungated object similarity can be cheated up to $0.9955$ by refusing to move the camera. All headline memory metrics therefore strictly report official $Q_{30}$-gated scores, which zero out any revisit slot failing the departure and $30^\circ$ return-to-origin criterion.
+\end{itemize}
+
+\section{Experimental Results}
+
+\subsection{Full 6-Arm Development Ablation and Single-Shot Blind Held-Out Sweep}
+
+Table~\ref{tab:main_results} summarizes the full 6-arm progression on \texttt{dev} and the single-shot zero-peek blind evaluation on \texttt{heldout\_LOCKED} (visualized in Figure~\ref{fig:bars}).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Main Quantitative Results on 497-Frame \texttt{WorldMemBench} (\texttt{dev}-12 and Single-Shot Blind \texttt{heldout\_LOCKED}-12).} \textbf{GeoMem-IDC (Stage 1 + Hindsight-IDC v3)} achieves the best score across all 7 official $Q_{30}$-gated memory metrics on both splits, with even larger relative gains on the strictly blind held-out set.}
+\label{tab:main_results}
+\scriptsize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Official Metric ($Q_{30}$-Gated)} & \texttt{dev B0} & \texttt{dev A1} & \texttt{dev A2} & \texttt{dev A3} & \texttt{dev S1+PF} & \textbf{\texttt{dev Ours}} & \textbf{\texttt{Blind B0 $\to$ Ours}} \\
+\midrule
+Unique Memory Slot Ratio $\uparrow$ & 77.1\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% & \textbf{100.0\%} & 77.1\% $\to$ \textbf{100.0\%} \\
+Union FOV Coverage $\uparrow$       & 80.79\% & 81.71\% & 84.03\% & 84.03\% & 84.03\% & \textbf{84.03\%} & 80.79\% $\to$ \textbf{84.03\%} \\
+Max RoPE Temporal $\Delta t$ $\downarrow$ & 123 & 123 & 123 & 18 & 18 & \textbf{18} & 123 $\to$ \textbf{18} \\
+\midrule
+\texttt{Env.\ Visible Q30} $\uparrow$     & 0.6479 & 0.6473 & 0.6476 & 0.6467 & 0.6465 & \textbf{0.7476} & 0.7128 $\to$ \textbf{0.8193} (+14.9\%) \\
+\texttt{Env.\ Depth Q30} $\uparrow$       & 0.4609 & 0.5128 & 0.5087 & 0.5346 & 0.5269 & \textbf{0.5758} & 0.3441 $\to$ \textbf{0.5997} (+74.3\%) \\
+\texttt{Env.\ Recon Q30} $\uparrow$       & 0.3665 & 0.3558 & 0.3714 & 0.3575 & 0.3563 & \textbf{0.4956} & 0.3106 $\to$ \textbf{0.4315} (+38.9\%) \\
+\texttt{Obj.\ Appearance Q30} $\uparrow$  & 0.4154 & 0.2041 & 0.3265 & 0.2392 & 0.2300 & \textbf{0.5198} & 0.2080 $\to$ \textbf{0.6185} (+197.3\%) \\
+\texttt{Obj.\ Geometry Q30} $\uparrow$    & 0.4225 & 0.2088 & 0.3232 & 0.2268 & 0.2286 & \textbf{0.5266} & 0.2069 $\to$ \textbf{0.5914} (+185.7\%) \\
+\texttt{Human Identity Q30} $\uparrow$    & 0.3161 & 0.3098 & 0.3656 & 0.2756 & 0.2668 & \textbf{0.5195} & 0.5115 $\to$ \textbf{0.7134} (+39.5\%) \\
+\texttt{Human Appearance Q30} $\uparrow$  & 0.2679 & 0.2880 & 0.4079 & 0.4151 & 0.3922 & \textbf{0.5558} & 0.2096 $\to$ \textbf{0.7615} (+263.3\%) \\
+\midrule
+\textbf{Total $Q_{30}$ Qualified Slots} $\uparrow$ & 16/27 & 14/27 & 15/27 & 14/27 & 14/27 & \textbf{22/27 (81.5\%)} & 16/27 $\to$ \textbf{24/27 (88.9\%)} \\
+\texttt{Cam Rot RPE} $\downarrow$         & 0.5855 & 0.5759 & 0.5819 & 0.6151 & \textbf{0.4587} & 0.4923$^\dagger$ & 0.5893 $\to$ \textbf{0.4461} (-24.3\%) \\
+\texttt{Imaging Quality} $\uparrow$       & 0.6837 & 0.6841 & 0.6852 & 0.6913 & 0.6910 & \textbf{0.6929} & 0.7317 $\to$ 0.7187 (0\% fog) \\
+\bottomrule
+\end{tabular}
+\\[3pt]
+\raggedright\scriptsize $^\dagger$Excluding the single featureless overcast-sky outlier \texttt{dev\_08\_obj\_lrud} (\texttt{Rot RPE = 1.315}), \texttt{dev Ours} mean \texttt{Cam Rot RPE} is \textbf{0.4009}.
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/fig1_dev_and_blind_heldout_bars.png}
+  \caption{\textbf{End-to-End Memory and Control Gains Across \texttt{dev}-12 and Single-Shot Blind \texttt{heldout\_LOCKED}-12.} Stage 1 alone (\texttt{Stage 1 + PitchFix}) is bottlenecked by Memory Drag ($Q_{30}$ slots $16/27 \to 14/27$). Adding backbone-frozen \texttt{Hindsight-IDC v3} releases the dam-burst across all 7 official $Q_{30}$ memory metrics with zero overfitting on the blind split.}
+  \label{fig:bars}
+\end{figure}
+
+Three findings stand out:
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Memory-Drag Dam-Burst Verified.} Across \texttt{A1}, \texttt{A2}, \texttt{A3}, and \texttt{Stage 1+PitchFix}, internal memory supply is fully repaired, yet total $Q_{30}$ slots stall at $14/27$--$15/27$. Adding 10-parameter \texttt{Hindsight-IDC v3} unlocks the bottleneck immediately: \texttt{dev} jumps to $22/27$ ($81.5\%$) and blind \texttt{heldout} reaches $24/27$ ($88.9\%$, with \texttt{Environment} $7/7 = 100\%$ and \texttt{Human} $12/13 = 92.3\%$).
+  \item \textbf{Zero Overfitting on Blind \texttt{heldout\_LOCKED}.} Every single memory metric improves strongly on unseen scenes, with \texttt{Obj.\ App.} $+197.3\%$ ($3.0\times$), \texttt{Obj.\ Geo.} $+185.7\%$ ($2.9\times$), \texttt{Hum.\ App.} $+263.3\%$ ($3.6\times$), and \texttt{Cam Rot RPE} $-24.3\%$ ($0.5893 \to 0.4461$). Table~\ref{tab:blind_cases} provides the complete per-case breakdown.
+  \item \textbf{Scene-Level Paired Statistical Significance ($N=20$).} Treating each independent rotation scene across \texttt{dev} + \texttt{heldout} as one statistical unit ($N=20$), paired Primary Memory $Q_{30}$ delta ($\Delta_i = \text{Ours}_i - \text{B0}_i$) yields mean $\bar{\Delta} = \mathbf{+0.1958}$, median $\mathbf{+0.1092}$, 10,000-resample Bootstrap 95\% CI $\mathbf{[+0.1038, +0.3093]}$, \textbf{16 Wins -- 2 Ties -- 2 Losses}, and one-sided Wilcoxon signed-rank $\mathbf{p = 0.000193}$ ($p < 2\times 10^{-4}$). Paired \texttt{Cam Rot RPE} yields $\bar{\Delta} = -0.1182$, 95\% CI $[-0.2474, -0.0025]$, 12W--8L ($p = 0.0768$, driven by the single \texttt{dev\_08} sky outlier).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Per-Case Breakdown on the Single-Shot Strictly Blind \texttt{heldout\_LOCKED}-12 Split (\texttt{B0} $\to$ \texttt{GeoMem-IDC}).}}
+\label{tab:blind_cases}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Case UID} & \textbf{Trajectory} & \textbf{Unique Slots} & \textbf{Cam Rot / Trans RPE} $\downarrow$ & \textbf{ImgQ} $\uparrow$ & \textbf{Primary $Q_{30}$} $\uparrow$ & \textbf{Secondary $Q_{30}$} $\uparrow$ \\
+\midrule
+\texttt{hold\_01\_env\_trans} & \texttt{translate\_sq} & 45.5\% $\to$ 100\% & Trans: 0.437 $\to$ 0.570 & 0.775 $\to$ 0.766 & — & — \\
+\texttt{hold\_02\_env\_lrlr}  & \texttt{lrlr 0.75dpf}  & 87.3\% $\to$ 100\% & 0.326 $\to$ \textbf{0.218} & 0.762 $\to$ 0.752 & 0.300 $\to$ \textbf{0.400} & Dep: -0.017 $\to$ \textbf{0.109} \\
+\texttt{hold\_03\_env\_lrlrlr}& \texttt{lrlrlr 1dpf}   & 87.3\% $\to$ 100\% & 0.257 $\to$ \textbf{0.251} & 0.788 $\to$ 0.782 & 0.371 $\to$ \textbf{0.515} & Dep: 0.581 $\to$ \textbf{0.749} \\
+\texttt{hold\_04\_env\_lrud}  & \texttt{lrud 0.75dpf}  & 74.6\% $\to$ 100\% & 1.087 $\to$ \textbf{0.423} & 0.778 $\to$ 0.772 & 0.261 $\to$ \textbf{0.380} & Dep: 0.469 $\to$ \textbf{0.941} \\
+\texttt{hold\_05\_obj\_trans} & \texttt{translate\_sq} & 45.5\% $\to$ 100\% & Trans: 0.589 $\to$ \textbf{0.552} & 0.718 $\to$ 0.714 & — & — \\
+\texttt{hold\_06\_obj\_lrlr}  & \texttt{lrlr 0.75dpf}  & 87.3\% $\to$ 100\% & 0.363 $\to$ \textbf{0.249} & 0.765 $\to$ \textbf{0.766} & 0.000 $\to$ \textbf{0.946} & Geo: 0.000 $\to$ \textbf{0.871} \\
+\texttt{hold\_07\_obj\_lrlrlr}& \texttt{lrlrlr 1dpf}   & 87.3\% $\to$ 100\% & 0.263 $\to$ 0.277 & 0.751 $\to$ \textbf{0.753} & 0.624 $\to$ \textbf{0.909} & Geo: 0.621 $\to$ \textbf{0.903} \\
+\texttt{hold\_08\_obj\_lrud}  & \texttt{lrud 0.75dpf}  & 74.6\% $\to$ 100\% & 1.103 $\to$ \textbf{0.705} & 0.740 $\to$ 0.672 & 0.000 $\to$ 0.000 & Geo: 0.000 $\to$ 0.000 \\
+\texttt{hold\_09\_hum\_lrlr}  & \texttt{lrlr 0.75dpf}  & 87.3\% $\to$ 100\% & 0.473 $\to$ 0.537 & 0.654 $\to$ \textbf{0.655} & 0.839 $\to$ 0.812 & App: 0.000 $\to$ \textbf{0.873} \\
+\texttt{hold\_10\_hum\_lrlrlr\_s} & \texttt{lrlrlr 1dpf} & 87.3\% $\to$ 100\% & 0.446 $\to$ \textbf{0.397} & 0.662 $\to$ 0.656 & 0.000 $\to$ \textbf{0.538} & App: 0.000 $\to$ \textbf{0.849} \\
+\texttt{hold\_11\_hum\_lrlrlr\_m} & \texttt{lrlrlr 1dpf} & 87.3\% $\to$ 100\% & 0.364 $\to$ 0.419 & 0.687 $\to$ \textbf{0.729} & 0.451 $\to$ \textbf{0.667} & App: 0.576 $\to$ 0.525 \\
+\texttt{hold\_12\_hum\_lrud}  & \texttt{lrud 0.75dpf}  & 74.6\% $\to$ 100\% & 1.211 $\to$ \textbf{0.983} & 0.702 $\to$ 0.608 & 0.756 $\to$ \textbf{0.838} & App: 0.262 $\to$ \textbf{0.800} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Trajectory Control, Empirical Laws, and Stage 2 Pareto Frontier}
+
+Figure~\ref{fig:traj} compares 497-frame \texttt{DA3}-reconstructed pitch and yaw trajectories against ground-truth target curves on both \texttt{dev\_04\_env\_lrud} and blind \texttt{hold\_04\_env\_lrud}. While \texttt{B0} executes pitch in the inverted direction and drifts away from the origin, \textbf{GeoMem-IDC} accurately tracks both yaw and pitch cycles and cleanly closes the loop at frame 496.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/fig2_trajectory_3d_control.png}
+  \caption{\textbf{497-Frame 3D Camera Trajectory Tracking (\texttt{DA3} Reconstruction).} On both \texttt{dev\_04} (\texttt{Rot RPE}: $1.004 \to 0.338$) and blind \texttt{hold\_04} ($1.087 \to 0.423$), \texttt{GeoMem-IDC} eliminates pitch inversion, suppresses drift, and satisfies the $Q_{30}$ return gate.}
+  \label{fig:traj}
+\end{figure}
+
+Figure~\ref{fig:laws} directly illustrates our two empirical laws: (a) layer-wise $\|\Delta W\|_2$ concentration in deep DiT blocks 15--29 under output-gate-frozen \texttt{SL-OVD}, and (b) the INT8 affine velocity plant measured during closed-loop \texttt{Hindsight-IDC v3} identification. Figure~\ref{fig:pareto} summarizes the paired 20-scene memory deltas alongside the 7-generation Stage 2 Pareto frontier (\texttt{dev\_04} rotation accuracy vs.\ \texttt{dev\_10} OOD portrait fidelity), showing that \texttt{Hindsight-IDC v3} strictly dominates every weight-mutating baseline on \emph{both} axes simultaneously (\texttt{dev\_04 Rot RPE = 0.3380}, \texttt{dev\_10 ImgQ = 0.6286}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/fig3_adaln_leakage_and_affine_plant.png}
+  \caption{\textbf{Empirical Laws 1 \& 2.} \emph{Left}: Deep-block AdaLN weight drift ($3\times$ norm concentration in blocks 15--29) causes OOD visual fog even when all 3 output gates are frozen (\texttt{SL-OVD}). \emph{Right}: Measured INT8 angular velocity obeys an affine plant with non-zero drift intercepts, cleanly inverted in 2 closed-loop rounds.}
+  \label{fig:laws}
+\end{figure}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/fig4_paired_case_deltas_and_paradigm_ablation.png}
+  \caption{\textbf{Paired 20-Scene Memory Deltas and Stage 2 Paradigm Pareto Front.} \emph{Left}: 16W--2T--2L across independent rotation scenes (Wilcoxon $p=1.93\times 10^{-4}$). \emph{Right}: \texttt{Hindsight-IDC v3} dominates all weight-mutating (\texttt{OVD v1}, \texttt{SL-OVD}) and multiplicative (\texttt{IDC v1/v2}) baselines on both accuracy and OOD fidelity.}
+  \label{fig:pareto}
+\end{figure}
+
+\subsection{Independent Visual Quality Audit}
+
+To guard against metric blind spots, independent blind-auditor inspections were performed over all 24 scenes ($24 \times 5 = 120$ keyframe grids):
+\begin{itemize}[leftmargin=14pt,itemsep=2pt]
+  \item \textbf{\texttt{dev}-12}: Full visual \texttt{PASS} doubled (\texttt{Stage 1: 3/12 $\to$ Ours: 6/12}), head-to-head \textbf{7W--3T--2L}, rescuing cyan pitch fog (\texttt{dev\_04}), double-exposure artifacts (\texttt{dev\_07}), and face-melting (\texttt{dev\_11}).
+  \item \textbf{Blind \texttt{heldout\_LOCKED}-12}: Full visual \texttt{PASS} doubled (\texttt{B0: 4/12 $\to$ Ours: 8/12}), catastrophic \texttt{FAIL} reduced to \textbf{zero} (\texttt{2/12 $\to$ 0/12}), \textbf{0/60 frames} exhibiting OOD fog or grid collapse, and head-to-head \textbf{9W--2T--1L} (eliminating severe face distortion on \texttt{hold\_10} and tunnel smearing on \texttt{hold\_09}).
+\end{itemize}
+
+\section{Limitations, Error Boundaries, and Relation to Matrix-Game 3.5}
+
+In the interest of scientific transparency, we explicitly document four boundaries of the current system:
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Featureless Overcast-Sky Pitch Collapse (\texttt{dev\_08\_obj\_lrud}).} When extreme upward pitch rotates the viewport into a nearly textureless overcast sky, both DiT spatial anchors and visual odometry lose geometric reference, producing pitch runaway and terminal grid artifacts (\texttt{Rot RPE = 1.3150})---the sole clear regression on \texttt{dev}. Adding a texture-aware pitch gain guard is a direct next step.
+  \item \textbf{Uncalibrated 3-DoF Translation (\texttt{translate\_square}).} \texttt{Hindsight-IDC v3} calibrates rotational velocity (pitch/yaw) only; keyboard-driven translation remains subject to monocular scale drift and lack of collision geometry (\texttt{Cam Trans RPE}: $0.326 \to 0.367$ on \texttt{dev}; $0.513 \to 0.561$ on \texttt{heldout}).
+  \item \textbf{Fine-Grained Framing and Small-Object Quirks.} On blind \texttt{hold\_11}, \texttt{Ours} preserves both subjects and lifts \texttt{Hum ID Q30} by $+48\%$ ($0.451 \to 0.667$), yet introduces a backlit rectangular framing artifact (sole visual-audit loss to \texttt{B0}). Minor object omissions also occur at frame 496 on \texttt{hold\_07} (suitcase) and \texttt{hold\_08} (bridge).
+  \item \textbf{Orthogonality to \texttt{Matrix-Game 3.5}.} The subsequent 5B release \texttt{Matrix-Game 3.5} (\texttt{arXiv:2608.29910}) addresses long-horizon forgetting via full retraining with \texttt{Patch Memory} and \texttt{Warped PRoPE} at $\sim 40\text{ GB}$ inference VRAM, independently validating our diagnosis of the retrieval and RoPE defects in \texttt{Matrix-Game 3.0}. Our Stage 1 ($+0.00\text{ GB}$ VRAM, training-free) and Stage 2 (\texttt{Hindsight-IDC} backbone-frozen inverse dynamics calibration) are orthogonal and directly transferable to distilled/quantized next-generation world models without retraining.
+\end{enumerate}
+
+\section{Conclusion}
+
+We demonstrated that unlocking long-horizon geometric memory in distilled interactive video world models requires jointly resolving \emph{memory supply} and \emph{control execution}. By pairing training-free \texttt{Block-NMS + Submodular FOV + Virtual-Anchor RoPE} with a 10-parameter, INT8-native closed-loop affine inverse dynamics controller (\texttt{Hindsight-IDC v3})---grounded in the empirical laws of AdaLN deep-block visual leakage and INT8 affine plant dynamics---\textbf{GeoMem-IDC} raises $Q_{30}$ return-gated slot qualification on strictly blind 497-frame trajectories from $59.3\%$ to $88.9\%$ ($p = 1.93 \times 10^{-4}$) at $+0.00\text{ GB}$ VRAM and $<0.05\text{ ms}$ runtime overhead, with zero OOD visual degradation.
+
+\begin{thebibliography}{9}\small
+\bibitem{mg3} Skywork / Kunlun Matrix Team, ``Matrix-Game 3.0: Interactive World Generation with Long-Horizon Memory,'' 2026.
+\bibitem{mg35} Riemann-Dynamics / Matrix Team, ``Matrix-Game 3.5: Patch Memory and Warped PRoPE for Long-Horizon Interactive World Models,'' \emph{arXiv:2608.29910}, 2026.
+\bibitem{wmb} WorldMemBench Authors, ``WorldMemBench: Evaluating Long-Horizon 3D Spatial, Object, and Human Memory in Interactive World Models,'' 2026.
+\bibitem{da3} Depth Anything Team, ``Depth Anything 3: Recovering the Visual Space from Any Views,'' 2025.
+\bibitem{nft} DiffusionNFT Authors, ``DiffusionNFT: Online Diffusion Reinforcement with Negative-aware Fine-Tuning,'' 2025.
+\end{thebibliography}
+
+\end{document}

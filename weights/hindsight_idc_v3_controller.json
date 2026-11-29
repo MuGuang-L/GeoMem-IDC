@@ -1,0 +1,83 @@
+{
+  "method": "2-Round Closed-Loop Affine Memory-Aware Hindsight-IDC v3 (INT8-Matched)",
+  "model_type": "affine",
+  "use_int8": true,
+  "pitch_feature_names": [
+    "m_c0",
+    "bias_c0",
+    "m_mem",
+    "bias_mem",
+    "abs_m_tanh_drag"
+  ],
+  "yaw_feature_names": [
+    "m_c0",
+    "bias_c0",
+    "m_mem",
+    "bias_mem",
+    "abs_m_tanh_drag"
+  ],
+  "pitch_weights": [
+    1.622973,
+    -0.010454,
+    1.25145,
+    -0.002055,
+    -0.013814
+  ],
+  "yaw_weights": [
+    1.128878,
+    -0.006303,
+    1.174264,
+    -0.005359,
+    0.002796
+  ],
+  "min_gain": 0.65,
+  "max_gain": 2.15,
+  "fit_stats": {
+    "round": 2,
+    "r1_p_pts": 12,
+    "r1_y_pts": 12,
+    "r2_p_pts": 8,
+    "r2_y_pts": 7,
+    "r2_pitch_resid_mae": 0.00844,
+    "r2_yaw_resid_mae": 0.00498,
+    "r1_implied_gains": {
+      "pitch_up_c0_0p05": 1.3583,
+      "pitch_dn_c0_0p05": 1.7517,
+      "pitch_up_mem_0p05": 1.1238,
+      "pitch_dn_mem_0p05": 1.3536,
+      "yaw_pos_c0_0p05": 1.0168,
+      "yaw_neg_c0_0p05": 1.1965,
+      "yaw_pos_mem_0p05": 0.9927,
+      "yaw_neg_mem_0p05": 1.2409,
+      "yaw_pos_mem_0p07": 1.0281,
+      "yaw_neg_mem_0p07": 1.2055
+    },
+    "dwp": [
+      0.08497,
+      -0.00077,
+      0.01589,
+      0.00461,
+      -0.00229
+    ],
+    "dwy": [
+      0.02777,
+      -0.00226,
+      0.07182,
+      0.00106,
+      -0.00026
+    ],
+    "collect_sec": 979.9,
+    "implied_effective_gains": {
+      "pitch_up_c0_0p05": 1.4139,
+      "pitch_dn_c0_0p05": 1.832,
+      "pitch_up_mem_0p05": 1.2104,
+      "pitch_dn_mem_0p05": 1.2925,
+      "yaw_pos_c0_0p05": 1.0028,
+      "yaw_neg_c0_0p05": 1.2549,
+      "yaw_pos_mem_0p05": 1.0671,
+      "yaw_neg_mem_0p05": 1.2814,
+      "yaw_pos_mem_0p07": 1.0977,
+      "yaw_neg_mem_0p07": 1.2508
+    }
+  }
+}

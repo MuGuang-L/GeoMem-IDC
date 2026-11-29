@@ -1,0 +1,548 @@
+diff --git a/Matrix-Game-3/generate.py b/Matrix-Game-3/generate.py
+index a697f29..7a9ab62 100644
+--- a/Matrix-Game-3/generate.py
++++ b/Matrix-Game-3/generate.py
+@@ -76,6 +76,11 @@ def _parse_args():
+     parser.add_argument('--fa_version', type=str, default=None, choices=['0', '2', '3'], help='Flash Attention version (2 or 3). Set to 0 to disable.')
+     parser.add_argument("--interactive", action="store_true", help="Enable interactive inference.")
+     parser.add_argument("--use_base_model", action="store_true", help="Enable base model inference.")
++    parser.add_argument("--memory_mode", type=str, default="original", choices=["original", "block_nms", "submodular_fov"], help="Stage 1 memory frame selection strategy.")
++    parser.add_argument("--rope_mode", type=str, default="absolute", choices=["absolute", "virtual_anchor"], help="Stage 1 temporal RoPE indexing strategy for memory slots.")
++    parser.add_argument("--pitch_clamp_deg", type=float, default=None, help="Optional symmetric pitch clamp in degrees when integrating poses from actions.")
++    parser.add_argument("--pitch_cos_min", type=float, default=0.75, help="Minimum pitch cosine floor for submodular_fov retrieval.")
++    parser.add_argument("--nms_block_radius", type=int, default=1, help="Latent-block NMS exclusion radius for block_nms and submodular_fov.")
+     args = parser.parse_args()
+     _validate_args(args)
+     return args
+diff --git a/Matrix-Game-3/pipeline/inference_pipeline.py b/Matrix-Game-3/pipeline/inference_pipeline.py
+index 0a0a9a5..7862280 100644
+--- a/Matrix-Game-3/pipeline/inference_pipeline.py
++++ b/Matrix-Game-3/pipeline/inference_pipeline.py
+@@ -391,7 +391,15 @@ class MatrixGame3Pipeline:
+         generator = torch.Generator(device=self.device).manual_seed(seed)
+         num_frames = first_clip_frame + (num_iterations - 1) * 40
+ 
+-        current_image, extrinsics_all, keyboard_condition_all, mouse_condition_all = get_data(num_frames, height, width, pil_image, device=self.device, dtype=weight_dtype)
++        current_image, extrinsics_all, keyboard_condition_all, mouse_condition_all = get_data(
++            num_frames,
++            height,
++            width,
++            pil_image,
++            device=self.device,
++            dtype=weight_dtype,
++            pitch_clamp_deg=getattr(args, "pitch_clamp_deg", None),
++        )
+         cond = self.text_encoder([text], device = self.device)
+         neg_cond = self.text_encoder([self.config.sample_neg_prompt], device = self.device)
+ 
+@@ -476,7 +484,10 @@ class MatrixGame3Pipeline:
+                             extrinsics_all,
+                             current_start_frame_idx,
+                             selected_index_base,
+-                            use_gpu=True
++                            use_gpu=True,
++                            memory_mode=getattr(args, "memory_mode", "original"),
++                            pitch_cos_min=getattr(args, "pitch_cos_min", 0.75),
++                            nms_block_radius=getattr(args, "nms_block_radius", 1),
+                         )
+                         selected_index[-1] = 4 
+                         selected_index_base = [current_end_frame_idx - o for o in range(1, 34, 8)]
+@@ -553,6 +564,7 @@ class MatrixGame3Pipeline:
+                     "memory_latent_idx": latent_idx,
+                     "predict_latent_idx": (latent_start_idx, latent_end_idx),
+                     "fa_version": self.fa_version,
++                    "rope_mode": getattr(args, "rope_mode", "absolute"),
+                 }
+ 
+                 conditions_null = {
+diff --git a/Matrix-Game-3/utils/cam_utils.py b/Matrix-Game-3/utils/cam_utils.py
+index 821f25c..fc41c23 100644
+--- a/Matrix-Game-3/utils/cam_utils.py
++++ b/Matrix-Game-3/utils/cam_utils.py
+@@ -3,12 +3,21 @@ import torch
+ from scipy.interpolate import interp1d
+ from scipy.spatial.transform import Rotation, Slerp
+ import math
+-import pandas as pd
++try:
++    import pandas as pd
++except ImportError:
++    pd = None
+ import torch.nn.functional as F
+ import torch
+ from PIL import Image
+-from torchvision.transforms import Lambda
+-import trimesh
++try:
++    from torchvision.transforms import Lambda
++except ImportError:
++    Lambda = None
++try:
++    import trimesh
++except ImportError:
++    trimesh = None
+ try:
+     import torch_npu
+     from opensora.npu_config import npu_config
+@@ -152,6 +161,8 @@ def get_Ks_transformed(
+     return Ks_transformed
+ 
+ def create_camera_frustum(K, R, t, width, height, near=0.5, far=3.0):
++    if trimesh is None:
++        raise ImportError("trimesh is required for create_camera_frustum")
+     Kinv = np.linalg.inv(K)
+ 
+     def pixel_to_ray(u, v):
+@@ -295,7 +306,275 @@ def is_inside_fov_3d_direct(points, position, rotation_matrix, fov_half_h, fov_h
+ 
+     return in_front & in_h_fov & in_v_fov
+ 
+-def select_memory_idx_fov(extrinsics_all, current_start_frame_idx, selected_index_base, return_confidence=False, use_gpu=False):
++def get_latent_idx(frame_idx: int) -> int:
++    """Map 0-based pixel frame index to Wan2.2_VAE 1+4n latent block index."""
++    return (int(frame_idx) - 1) // 4 + 1
++
++
++def align_frame_to_block(frame_idx: int) -> int:
++    """Align 0-based pixel frame index to the start frame of its 4-frame latent block."""
++    return (int(frame_idx) - 1) // 4 * 4 + 1 if int(frame_idx) > 0 else 1
++
++
++def _to_extrinsics_tensor(extrinsics_all, use_gpu: bool = False) -> torch.Tensor:
++    """Convert numpy/tensor extrinsics to float32 tensor without unexpected CPU/GPU device hops."""
++    if isinstance(extrinsics_all, torch.Tensor):
++        return extrinsics_all.float()
++    device = torch.device("cuda" if (use_gpu and torch.cuda.is_available()) else "cpu")
++    return torch.from_numpy(extrinsics_all).to(device).float()
++
++
++def _sample_frustum_points_world(
++    extrinsics_subset: torch.Tensor,
++    video_w: int = 1280,
++    video_h: int = 720,
++    fov_deg: float = 90.0,
++    near: float = 0.1,
++    far: float = 30.0,
++    num_side: int = 10,
++):
++    device = extrinsics_subset.device
++    dtype = extrinsics_subset.dtype
++    fov_rad = math.radians(fov_deg)
++    fx = video_w / (2.0 * math.tan(fov_rad / 2.0))
++    fy = video_h / (2.0 * math.tan(fov_rad / 2.0))
++
++    z_s = torch.linspace(near, far, num_side, device=device, dtype=dtype)
++    x_s = torch.linspace(-1.0, 1.0, num_side, device=device, dtype=dtype)
++    y_s = torch.linspace(-1.0, 1.0, num_side, device=device, dtype=dtype)
++    gx, gy, gz = torch.meshgrid(x_s, y_s, z_s, indexing="ij")
++
++    pts_cam = torch.stack(
++        [
++            gx.reshape(-1) * gz.reshape(-1) * (video_w / (2.0 * fx)),
++            gy.reshape(-1) * gz.reshape(-1) * (video_h / (2.0 * fy)),
++            gz.reshape(-1),
++        ],
++        dim=0,
++    )
++    r_mat = extrinsics_subset[:, :3, :3]
++    t_vec = extrinsics_subset[:, :3, 3:4]
++    pts_world = torch.bmm(r_mat, pts_cam.unsqueeze(0).expand(r_mat.shape[0], -1, -1)) + t_vec
++    return pts_world.transpose(1, 2).contiguous(), fx, fy
++
++
++def _project_in_view(
++    r_inv: torch.Tensor,
++    t_inv: torch.Tensor,
++    pts_world: torch.Tensor,
++    fx: float,
++    fy: float,
++    video_w: int = 1280,
++    video_h: int = 720,
++    near: float = 0.1,
++    far: float = 30.0,
++) -> torch.Tensor:
++    n_cands = r_inv.shape[0]
++    pts_exp = pts_world.transpose(0, 1).unsqueeze(0).expand(n_cands, -1, -1)
++    pts_cam = torch.bmm(r_inv, pts_exp) + t_inv
++    x = pts_cam[:, 0, :]
++    y = pts_cam[:, 1, :]
++    z = pts_cam[:, 2, :]
++    z_safe = torch.clamp(z, min=1e-6)
++    u = (x * fx / z_safe) + video_w / 2.0
++    v = (y * fy / z_safe) + video_h / 2.0
++    return (z > near) & (z < far) & (u >= 0.0) & (u <= video_w) & (v >= 0.0) & (v <= video_h)
++
++
++def select_memory_idx_block_nms(
++    extrinsics_all,
++    current_start_frame_idx: int,
++    selected_index_base: list,
++    sink_frame_idx: int = 4,
++    nms_block_radius: int = 1,
++    use_gpu: bool = False,
++):
++    """4:1 latent-block aggregation with per-query argmax and greedy block-level NMS."""
++    extrinsics_t = _to_extrinsics_tensor(extrinsics_all, use_gpu=use_gpu)
++    device = extrinsics_t.device
++    total_slots = len(selected_index_base)
++    if total_slots == 0:
++        return [], []
++    if current_start_frame_idx <= 1:
++        return [0] * total_slots, [0.0] * total_slots
++
++    num_dyn = max(total_slots - 1, 0)
++    max_hist = current_start_frame_idx - 1
++    max_block = get_latent_idx(max_hist)
++    cand_blocks = list(range(2, max_block + 1)) or [1]
++    cand_frames = [min(4 * b, max_hist) for b in cand_blocks]
++    cand_blocks_t = torch.tensor(cand_blocks, device=device, dtype=torch.long)
++    cand_frames_t = torch.tensor(cand_frames, device=device, dtype=torch.long)
++
++    r_cand = extrinsics_t[cand_frames_t, :3, :3]
++    t_cand = extrinsics_t[cand_frames_t, :3, 3:4]
++    r_inv = r_cand.transpose(1, 2)
++    t_inv = -torch.bmm(r_inv, t_cand)
++
++    q_t = torch.tensor([int(i) for i in selected_index_base[:num_dyn]], device=device, dtype=torch.long)
++    pts_q, fx, fy = _sample_frustum_points_world(extrinsics_t[q_t])
++
++    n_cand = len(cand_blocks)
++    used_mask = torch.zeros(n_cand, dtype=torch.bool, device=device)
++    suppressed_mask = torch.zeros(n_cand, dtype=torch.bool, device=device)
++
++    selected_dyn = []
++    conf = []
++    for step in range(num_dyn):
++        in_view = _project_in_view(r_inv, t_inv, pts_q[step], fx, fy)
++        ratios = in_view.float().mean(dim=1)
++        eligible = ~(used_mask | suppressed_mask)
++        if int(eligible.sum().item()) < (num_dyn - step):
++            eligible = ~used_mask
++        if not bool(eligible.any().item()):
++            eligible = torch.ones(n_cand, dtype=torch.bool, device=device)
++        masked_ratios = torch.where(eligible, ratios, torch.full_like(ratios, -1e9))
++        best_pos = int(torch.argmax(masked_ratios).item())
++        sel_block = int(cand_blocks_t[best_pos].item())
++        selected_dyn.append(int(cand_frames_t[best_pos].item()))
++        conf.append(float(ratios[best_pos].item()))
++        used_mask[best_pos] = True
++        suppressed_mask = suppressed_mask | (torch.abs(cand_blocks_t - sel_block) <= nms_block_radius)
++
++    sink_idx = min(sink_frame_idx, max_hist)
++    selected = selected_dyn + [sink_idx]
++    sink_in_view = _project_in_view(
++        extrinsics_t[sink_idx : sink_idx + 1, :3, :3].transpose(1, 2),
++        -torch.bmm(
++            extrinsics_t[sink_idx : sink_idx + 1, :3, :3].transpose(1, 2),
++            extrinsics_t[sink_idx : sink_idx + 1, :3, 3:4],
++        ),
++        pts_q.reshape(-1, 3),
++        fx,
++        fy,
++    )
++    conf.append(float(sink_in_view.float().mean().item()) if pts_q.numel() > 0 else 0.0)
++    return selected, conf
++
++
++def select_memory_idx_submodular_nms(
++    extrinsics_all,
++    current_start_frame_idx: int,
++    selected_index_base: list,
++    sink_frame_idx: int = 4,
++    pitch_cos_min: float = 0.75,
++    nms_block_radius: int = 1,
++    use_gpu: bool = False,
++):
++    """4:1 latent-block deduplicated Submodular Greedy 3D Frustum Coverage + Pitch Weighting."""
++    extrinsics_t = _to_extrinsics_tensor(extrinsics_all, use_gpu=use_gpu)
++    device = extrinsics_t.device
++    total_slots = len(selected_index_base)
++    if total_slots == 0:
++        return [], []
++    if current_start_frame_idx <= 1:
++        return [0] * total_slots, [0.0] * total_slots
++
++    num_dyn = max(total_slots - 1, 0)
++    max_hist = current_start_frame_idx - 1
++    max_block = get_latent_idx(max_hist)
++    cand_blocks = list(range(2, max_block + 1)) or [1]
++    cand_frames = [min(4 * b, max_hist) for b in cand_blocks]
++    cand_blocks_t = torch.tensor(cand_blocks, device=device, dtype=torch.long)
++    cand_frames_t = torch.tensor(cand_frames, device=device, dtype=torch.long)
++
++    q_t = torch.tensor([int(i) for i in selected_index_base[:num_dyn]], device=device, dtype=torch.long)
++    pts_q_world, fx, fy = _sample_frustum_points_world(extrinsics_t[q_t])
++    q_count, pts_per_q, _ = pts_q_world.shape
++    pts_flat = pts_q_world.reshape(q_count * pts_per_q, 3)
++
++    sink_idx = min(sink_frame_idx, max_hist)
++    cond_idx = min(current_start_frame_idx, extrinsics_t.shape[0] - 1)
++    eval_indices = torch.cat([cand_frames_t, torch.tensor([sink_idx, cond_idx], device=device, dtype=torch.long)])
++    r_eval = extrinsics_t[eval_indices, :3, :3]
++    t_eval = extrinsics_t[eval_indices, :3, 3:4]
++    r_eval_inv = r_eval.transpose(1, 2)
++    t_eval_inv = -torch.bmm(r_eval_inv, t_eval)
++
++    in_view_eval = _project_in_view(r_eval_inv, t_eval_inv, pts_flat, fx, fy).view(len(eval_indices), q_count, pts_per_q)
++    n_cand = len(cand_blocks)
++    in_view_cand = in_view_eval[:n_cand]
++    in_view_sink = in_view_eval[n_cand]
++    in_view_cond = in_view_eval[n_cand + 1]
++
++    d_cand = r_eval[:n_cand, :, 2]
++    d_q = extrinsics_t[q_t, :3, 2]
++    front_mask = (torch.matmul(d_cand, d_q.transpose(0, 1)) > -0.1).float()
++
++    d_cand_xz = F.normalize(d_cand[:, [0, 2]], dim=-1, eps=1e-6)
++    d_q_xz = F.normalize(d_q[:, [0, 2]], dim=-1, eps=1e-6)
++    yaw_cos = torch.clamp(torch.matmul(d_cand_xz, d_q_xz.transpose(0, 1)), min=0.0)
++
++    phi_cand = torch.asin(torch.clamp(d_cand[:, 1], -1.0, 1.0))
++    phi_q = torch.asin(torch.clamp(d_q[:, 1], -1.0, 1.0))
++    pitch_cos = torch.clamp(torch.cos(phi_cand[:, None] - phi_q[None, :]), min=pitch_cos_min)
++    w_dir = front_mask * yaw_cos * pitch_cos
++
++    covered = in_view_sink.clone()
++    cond_novelty = torch.where(in_view_cond, 0.25, 1.0)
++
++    selected_dyn = []
++    conf = []
++    used_mask = torch.zeros(n_cand, dtype=torch.bool, device=device)
++    suppressed_mask = torch.zeros(n_cand, dtype=torch.bool, device=device)
++
++    for step in range(num_dyn):
++        residual = (~covered).float() * cond_novelty + 0.02
++        gains = (in_view_cand.float() * w_dir.unsqueeze(-1) * residual.unsqueeze(0)).mean(dim=(1, 2))
++        eligible = ~(used_mask | suppressed_mask)
++        if int(eligible.sum().item()) < (num_dyn - step):
++            eligible = ~used_mask
++        if not bool(eligible.any().item()):
++            eligible = torch.ones(n_cand, dtype=torch.bool, device=device)
++        masked_gains = torch.where(eligible, gains, torch.full_like(gains, -1e9))
++        best_pos = int(torch.argmax(masked_gains).item())
++
++        sel_block = int(cand_blocks_t[best_pos].item())
++        selected_dyn.append(int(cand_frames_t[best_pos].item()))
++        conf.append(float(gains[best_pos].item()))
++        covered = covered | in_view_cand[best_pos]
++        used_mask[best_pos] = True
++        suppressed_mask = suppressed_mask | (torch.abs(cand_blocks_t - sel_block) <= nms_block_radius)
++
++    conf.append(float(in_view_sink.float().mean().item()) if in_view_sink.numel() > 0 else 0.0)
++    return selected_dyn + [sink_idx], conf
++
++
++def select_memory_idx_fov(
++    extrinsics_all,
++    current_start_frame_idx,
++    selected_index_base,
++    return_confidence=False,
++    use_gpu=False,
++    memory_mode="original",
++    sink_frame_idx=4,
++    pitch_cos_min=0.75,
++    nms_block_radius=1,
++):
++    if memory_mode == "block_nms":
++        selected, conf = select_memory_idx_block_nms(
++            extrinsics_all,
++            current_start_frame_idx,
++            selected_index_base,
++            sink_frame_idx=sink_frame_idx,
++            nms_block_radius=nms_block_radius,
++            use_gpu=use_gpu,
++        )
++        return (selected, conf) if return_confidence else selected
++    if memory_mode == "submodular_fov":
++        selected, conf = select_memory_idx_submodular_nms(
++            extrinsics_all,
++            current_start_frame_idx,
++            selected_index_base,
++            sink_frame_idx=sink_frame_idx,
++            pitch_cos_min=pitch_cos_min,
++            nms_block_radius=nms_block_radius,
++            use_gpu=use_gpu,
++        )
++        return (selected, conf) if return_confidence else selected
++    if memory_mode != "original":
++        raise ValueError(f"Unsupported memory_mode: {memory_mode}")
++
+     if use_gpu:
+         device = extrinsics_all.device if isinstance(extrinsics_all, torch.Tensor) else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+         
+diff --git a/Matrix-Game-3/utils/utils.py b/Matrix-Game-3/utils/utils.py
+index e477967..4f3b798 100644
+--- a/Matrix-Game-3/utils/utils.py
++++ b/Matrix-Game-3/utils/utils.py
+@@ -4,14 +4,17 @@ import torch.nn.functional as torch_F
+ from einops import rearrange
+ from .cam_utils import compute_relative_poses, get_plucker_embeddings, _interpolate_camera_poses_handedness, get_extrinsics
+ from .conditions import Bench_actions_universal
+-from .transform import get_video_transform
++try:
++    from .transform import get_video_transform
++except ImportError:
++    get_video_transform = None
+ WSAD_OFFSET = 12.35  # units per frame for single direction
+ DIAGONAL_OFFSET = 8.73  # units per frame for diagonal (12.35 / sqrt(2))
+ MOUSE_PITCH_SENSITIVITY = 15.0  # degrees per unit of mouse_x
+ MOUSE_YAW_SENSITIVITY = 15.0    # degrees per unit of mouse_y
+ MOUSE_THRESHOLD = 0.02  # Small mouse values below this are treated as noise (deadzone)
+ 
+-def compute_all_poses_from_actions(keyboard_conditions, mouse_conditions, first_pose=None, return_last_pose=False):
++def compute_all_poses_from_actions(keyboard_conditions, mouse_conditions, first_pose=None, return_last_pose=False, pitch_clamp_deg=None):
+     """
+     Compute all camera poses from a sequence of actions.
+     First frame pose is all zeros.
+@@ -24,18 +27,20 @@ def compute_all_poses_from_actions(keyboard_conditions, mouse_conditions, first_
+         all_poses[i + 1] = compute_next_pose_from_action(
+             all_poses[i],
+             keyboard_conditions[i],
+-            mouse_conditions[i]
++            mouse_conditions[i],
++            pitch_clamp_deg=pitch_clamp_deg,
+         )
+     if return_last_pose:
+         last_pose = compute_next_pose_from_action(
+                 all_poses[-1],
+                 keyboard_conditions[-1],
+-                mouse_conditions[-1]
++                mouse_conditions[-1],
++                pitch_clamp_deg=pitch_clamp_deg,
+             )
+         return all_poses, last_pose
+     return all_poses
+ 
+-def compute_next_pose_from_action(current_pose, keyboard_action, mouse_action):
++def compute_next_pose_from_action(current_pose, keyboard_action, mouse_action, pitch_clamp_deg=None):
+     """
+     Compute the next camera pose based on the current pose and action inputs.
+     Uses average yaw for position transformation to ensure symmetric paths.
+@@ -50,6 +55,9 @@ def compute_next_pose_from_action(current_pose, keyboard_action, mouse_action):
+     delta_yaw = MOUSE_YAW_SENSITIVITY * mouse_y if abs(mouse_y) >= MOUSE_THRESHOLD else 0.0
+     
+     new_pitch = pitch + delta_pitch
++    if pitch_clamp_deg is not None:
++        limit = abs(float(pitch_clamp_deg))
++        new_pitch = float(np.clip(float(new_pitch), -limit, limit))
+     new_yaw = yaw + delta_yaw
+     
+     # Normalize yaw to [-180, 180]
+@@ -92,7 +100,9 @@ def compute_next_pose_from_action(current_pose, keyboard_action, mouse_action):
+     
+     return np.array([new_x, new_y, new_z, new_pitch, new_yaw])
+ 
+-def get_data(num_frames, height, width, pil_image, device=None, dtype=None):
++def get_data(num_frames, height, width, pil_image, device=None, dtype=None, pitch_clamp_deg=None):
++    if get_video_transform is None:
++        raise ImportError("torchvision / utils.transform is required for get_data")
+     input_image = torch.from_numpy(np.array(pil_image)).unsqueeze(0)
+     input_image = input_image.permute(0, 3, 1, 2)
+     def normalize_to_neg_one_to_one(x):
+@@ -107,7 +117,12 @@ def get_data(num_frames, height, width, pil_image, device=None, dtype=None):
+ 
+     first_pose = np.concatenate([np.zeros(3), np.zeros(2)], axis=0)
+     # Compute poses from actions (first frame pose is all zeros)
+-    all_poses = compute_all_poses_from_actions(keyboard_condition_all, mouse_condition_all, first_pose=first_pose)
++    all_poses = compute_all_poses_from_actions(
++        keyboard_condition_all,
++        mouse_condition_all,
++        first_pose=first_pose,
++        pitch_clamp_deg=pitch_clamp_deg,
++    )
+     positions = all_poses[:, :3].tolist()  # (T, 3)
+     rotations = np.concatenate([
+         np.zeros((all_poses.shape[0], 1)), # roll = 0
+diff --git a/Matrix-Game-3/wan/modules/model.py b/Matrix-Game-3/wan/modules/model.py
+index 225b3c1..b50b17a 100644
+--- a/Matrix-Game-3/wan/modules/model.py
++++ b/Matrix-Game-3/wan/modules/model.py
+@@ -327,6 +327,25 @@ def rope_apply_with_indices(x, grid_sizes, freqs, t_indices=None):
+ 
+     return torch.stack(output).float()
+ 
++
++def build_virtual_anchor_rope_idx(memory_latent_idx, predict_start_idx: int):
++    """Assign rank-preserving chronological virtual temporal indices adjacent to predict_start_idx."""
++    if torch.is_tensor(memory_latent_idx):
++        vals = [int(v) for v in memory_latent_idx.detach().reshape(-1).tolist()]
++    elif hasattr(memory_latent_idx, "tolist") and not isinstance(memory_latent_idx, (list, tuple)):
++        raw = memory_latent_idx.tolist()
++        vals = [int(v) for v in (raw if isinstance(raw, (list, tuple)) else [raw])]
++    else:
++        vals = [int(v) for v in memory_latent_idx]
++    m = len(vals)
++    base = max(0, int(predict_start_idx) - m)
++    order = sorted(range(m), key=lambda s: (vals[s], s))
++    virt = [0] * m
++    for rank, slot in enumerate(order):
++        virt[slot] = base + rank
++    return virt
++
++
+ class WanRMSNorm(nn.Module):
+ 
+     def __init__(self, dim, eps=1e-5):
+@@ -392,7 +411,8 @@ class WanSelfAttention(nn.Module):
+         self.norm_k = WanRMSNorm(dim, eps=eps) if qk_norm else nn.Identity()
+ 
+     def forward(self, x, seq_lens, grid_sizes, freqs, memory_length=0,
+-                memory_latent_idx=None, predict_latent_idx=None, fa_version=None):
++                memory_latent_idx=None, predict_latent_idx=None, fa_version=None,
++                rope_mode="absolute"):
+         r"""
+         Args:
+             x(Tensor): Shape [B, L, num_heads, C / num_heads]
+@@ -447,7 +467,17 @@ class WanSelfAttention(nn.Module):
+                 grid_sizes_mem[:,0] = memory_length
+                 
+                 if memory_latent_idx is not None:
+-                    mem_indices = memory_latent_idx
++                    if rope_mode == "virtual_anchor":
++                        pred_start = (
++                            int(pred_indices[0].item())
++                            if torch.is_tensor(pred_indices)
++                            else int(pred_indices[0])
++                        )
++                        mem_indices = build_virtual_anchor_rope_idx(memory_latent_idx, pred_start)
++                    elif rope_mode == "absolute":
++                        mem_indices = memory_latent_idx
++                    else:
++                        raise ValueError(f"Unsupported rope_mode: {rope_mode}")
+                 else:
+                     mem_indices = list(range(memory_length))
+ 
+@@ -568,6 +598,7 @@ class WanAttentionBlock(nn.Module):
+         memory_latent_idx=None,
+         predict_latent_idx=None,
+         fa_version=None,
++        rope_mode="absolute",
+     ):
+         r"""
+         Args:
+@@ -588,7 +619,8 @@ class WanAttentionBlock(nn.Module):
+                     (self.norm1(x).float() * (1 + e[1].squeeze(2)) + e[0].squeeze(2)).to(x.dtype),
+                     seq_lens, grid_sizes, freqs, memory_length,
+                     memory_latent_idx=memory_latent_idx,
+-                    predict_latent_idx=predict_latent_idx, fa_version=fa_version)
++                    predict_latent_idx=predict_latent_idx, fa_version=fa_version,
++                    rope_mode=rope_mode)
+         else:
+             with torch.amp.autocast('cuda', dtype=torch.float32):
+                 y = self.self_attn(
+@@ -894,6 +926,7 @@ class WanModel(ModelMixin, ConfigMixin):
+         predict_latent_idx=None,
+         return_memory=False,
+         fa_version=None,
++        rope_mode="absolute",
+     ):
+         r"""
+         Forward pass through the diffusion model
+@@ -1013,6 +1046,7 @@ class WanModel(ModelMixin, ConfigMixin):
+                 memory_latent_idx=memory_latent_idx,
+                 predict_latent_idx=predict_latent_idx,
+                 fa_version=fa_version,
++                rope_mode=rope_mode,
+             )
+         else:
+             kwargs = dict(

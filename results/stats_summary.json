@@ -1,0 +1,26 @@
+{
+  "n_paired_rotation_scenes": 20,
+  "primary_mem_q30_delta_mean": 0.1958,
+  "primary_mem_q30_delta_median": 0.1092,
+  "primary_mem_q30_delta_ci95": [
+    0.1038,
+    0.3093
+  ],
+  "primary_mem_q30_wins_ties_losses": [
+    16,
+    2,
+    2
+  ],
+  "primary_mem_q30_wilcoxon_p": 0.00019308878502170184,
+  "cam_rot_rpe_delta_mean": -0.1182,
+  "cam_rot_rpe_delta_median": -0.0416,
+  "cam_rot_rpe_delta_ci95": [
+    -0.2474,
+    -0.0025
+  ],
+  "cam_rot_rpe_wins_losses": [
+    12,
+    8
+  ],
+  "cam_rot_rpe_wilcoxon_p": 0.07682323455810547
+}
